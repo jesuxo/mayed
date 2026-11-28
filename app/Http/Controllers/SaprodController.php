@@ -2175,7 +2175,7 @@ class SaprodController extends Controller
             ->join('safact as f', function ($j) {
                 $j->on('f.NumeroD', '=', 'd.NumeroD')
                     ->on('f.TipoFac', '=', 'd.TipoFac')
-                    ->on('f.fk_sucu', '=', 'd.fk_sucursal');
+                    ->on('f.fk_sucursal', '=', 'd.fk_sucursal');
             })
             ->join('saclie as c', 'c.codclie', '=', 'f.codclie')
             ->selectRaw("
@@ -2204,7 +2204,7 @@ class SaprodController extends Controller
             ->join('safact as f', function ($j) {
                 $j->on('f.NumeroD', '=', 'd.NumeroD')
                     ->on('f.TipoFac', '=', 'd.TipoFac')
-                    ->on('f.fk_sucu', '=', 'd.fk_sucursal');
+                    ->on('f.fk_sucursal', '=', 'd.fk_sucursal');
             })
             ->join('saclie as c', 'c.codclie', '=', 'f.codclie')
             ->selectRaw("
