@@ -2000,7 +2000,7 @@ class SaprodController extends Controller
             ->join('safact as f', function ($j) {
                 $j->on('f.NumeroD', '=', 'd.NumeroD')
                     ->on('f.TipoFac', '=', 'd.TipoFac')
-                    ->on('f.fksucu', '=', 'd.fk_sucursal');
+                    ->on('f.fk_sucursal', '=', 'd.fk_sucursal');
             })
             ->selectRaw("d.CodItem,
         MAX(d.FechaE) as ultima_venta,
@@ -2141,7 +2141,7 @@ class SaprodController extends Controller
             ->join('safact as f', function ($j) {
                 $j->on('f.NumeroD', '=', 'd.NumeroD')
                     ->on('f.TipoFac', '=', 'd.TipoFac')
-                    ->on('f.fksucu', '=', 'd.fk_sucursal');
+                    ->on('f.fk_sucursal', '=', 'd.fk_sucursal');
             })
             ->join('saclie as c', 'c.codclie', '=', 'f.codclie')
             ->selectRaw("f.codclie, c.descrip as cliente,
