@@ -23,8 +23,7 @@
                     $cant     = (float) $v->cantidad;
                     $costo    = (float) $v->costo_promedio_venta;   // saitemfac.Preciod
                     $precio   = (float) $v->precio_cobrado;          // saitemfac.Costod
-                    $precio2  = (float) $v->precio2;
-                    $precio3  = (float) $v->precio3;
+
 
                     $margen   = ($costo > 0 && $precio > 0)
                         ? round((($precio - $costo) / $costo) * 100, 2)
