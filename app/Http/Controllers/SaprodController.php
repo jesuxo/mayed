@@ -1996,17 +1996,23 @@ class SaprodController extends Controller
             ->pluck('total', 'codprod');
 
         // Última venta + N° compradores
-        $stats = DB::table('saitemfac')
-            ->selectRaw("CodItem,
-            MAX(FechaE) as ultima_venta,
-            COUNT(DISTINCT codclie) as compradores,
-            SUM(Cantidad*Signo) as unidades_vendidas")
-            ->whereIn('CodItem', $codprods)
-            ->whereIn('TipoFac', ['A','B','Z','W'])
-            ->where('esserv', 0)
-            ->where('FechaE', '>=', Carbon::now()->subDays(365))
-            ->groupBy('CodItem')
-            ->get()->keyBy('CodItem');
+        $stats = DB::table('saitemfac as d')
+            ->join('safact as f', function ($j) {
+                $j->on('f.NumeroD', '=', 'd.NumeroD')
+                    ->on('f.TipoFac', '=', 'd.TipoFac')
+                    ->on('f.fksucu', '=', 'd.fk_sucursal');
+            })
+            ->selectRaw("d.CodItem,
+        MAX(d.FechaE) as ultima_venta,
+        COUNT(DISTINCT f.codclie) as compradores,
+        SUM(d.Cantidad * d.Signo) as unidades_vendidas")
+            ->whereIn('d.CodItem', $codprods)
+            ->whereIn('d.TipoFac', ['A','B','Z','W'])
+            ->where('d.esserv', 0)
+            ->where('d.FechaE', '>=', Carbon::now()->subDays(365))
+            ->groupBy('d.CodItem')
+            ->get()
+            ->keyBy('CodItem');
 
         // Margen + alerta de desfase
         foreach ($productos as $p) {
@@ -2112,12 +2118,12 @@ class SaprodController extends Controller
             ->join('safact as f', function ($j) {
                 $j->on('f.NumeroD', '=', 'd.NumeroD')
                     ->on('f.TipoFac', '=', 'd.TipoFac')
-                    ->on('f.fk_sucu', '=', 'd.fk_sucursal');
+                    ->on('f.fk_sucu', '=', 'd.fk_sucursal'); // ajusta el nombre real de la columna sucursal en safact
             })
             ->join('saclie as c', 'c.codclie', '=', 'f.codclie')
             ->selectRaw("d.FechaE, d.NumeroD, d.TipoFac,
-                     c.codclie, c.descrip as cliente,
-                     (d.Cantidad*d.Signo) as cantidad,
+                     f.codclie, c.descrip as cliente,
+                     (d.Cantidad * d.Signo) as cantidad,
                      d.Preciod as precio, d.Costod as costo")
             ->where('d.CodItem', $codprod)
             ->where('d.esserv', 0)
@@ -2135,18 +2141,18 @@ class SaprodController extends Controller
             ->join('safact as f', function ($j) {
                 $j->on('f.NumeroD', '=', 'd.NumeroD')
                     ->on('f.TipoFac', '=', 'd.TipoFac')
-                    ->on('f.fk_sucu', '=', 'd.fk_sucursal');
+                    ->on('f.fksucu', '=', 'd.fk_sucursal');
             })
             ->join('saclie as c', 'c.codclie', '=', 'f.codclie')
-            ->selectRaw("c.codclie, c.descrip as cliente,
+            ->selectRaw("f.codclie, c.descrip as cliente,
                      COUNT(DISTINCT d.NumeroD) as num_facturas,
-                     SUM(d.Cantidad*d.Signo) as unidades,
+                     SUM(d.Cantidad * d.Signo) as unidades,
                      AVG(d.Preciod) as precio_promedio,
                      MAX(d.FechaE) as ultima_compra")
             ->where('d.CodItem', $codprod)
             ->where('d.esserv', 0)
             ->whereIn('d.TipoFac', ['A','B','Z','W'])
-            ->groupBy('c.codclie', 'c.descrip')
+            ->groupBy('f.codclie', 'c.descrip')
             ->orderByDesc('unidades')
             ->limit(30)
             ->get();
