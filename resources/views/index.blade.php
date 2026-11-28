@@ -4,6 +4,10 @@
 @endsection
 @section('css')
     <style>
+        .table-hover > tbody > tr:hover > * {
+            --tb-table-accent-bg: #f3f6f9 !important;
+            color: #000000 !important;
+        }
         .botoncal{
             background: transparent;
             border: none;

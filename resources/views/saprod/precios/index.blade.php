@@ -93,6 +93,7 @@
                             <option value="margen_bajo">Solo margen bajo (&lt;5%)</option>
                             <option value="margen_alto">Solo margen alto (&gt;80%)</option>
                             <option value="sin_costo">Solo sin costo</option>
+                            <option value="sin_precio">Solo sin precio de venta</option>
                         </select>
                     </div>
                     <div class="col-md-2">
@@ -113,10 +114,11 @@
                             <th style="width:110px;">Código</th>
                             <th style="min-width:260px;">Descripción</th>
                             <th style="width:110px;">Marca</th>
-                            <th style="width:110px;" class="text-end">Precio</th>
-                            <th style="width:110px;" class="text-end">Costo</th>
-                            <th style="width:110px;" class="text-end">Costo 2</th>
-                            <th style="width:110px;" class="text-end">Costo 3</th>
+                            <th style="width:110px;" class="text-end" title="Costo actual (preciod)">Costo Act.</th>
+                            <th style="width:110px;" class="text-end" title="Costo promedio (preciodpro)">Costo Prom.</th>
+                            <th style="width:110px;" class="text-end" title="Precio venta 1 (costod)">Precio 1</th>
+                            <th style="width:110px;" class="text-end" title="Precio venta 2 (costod2)">Precio 2</th>
+                            <th style="width:110px;" class="text-end" title="Precio venta 3 (costod3)">Precio 3</th>
                             <th style="width:90px;"  class="text-end">Margen</th>
                             <th style="width:80px;"  class="text-end">Exist.</th>
                             <th style="width:110px;">Últ. venta</th>
@@ -507,9 +509,14 @@
                     const enOriginal = productosOriginales.find((x) => String(x.id) === String(id));
                     if (enOriginal) enOriginal[campo] = data.valor;
 
-                    // Recalcular margen si cambió precio/costo
-                    if (campo === 'preciod' || campo.startsWith('costod')) {
+                    // Recalcular margen si cambió costo (preciod/preciodpro) o precio (costod)
+                    if (['preciod','preciodpro','costod','costod2','costod3'].includes(campo)) {
+                        if (productosCache[id]) productosCache[id][campo] = data.valor;
+                        const enOriginal = productosOriginales.find(x => String(x.id) === String(id));
+                        if (enOriginal) enOriginal[campo] = data.valor;
+
                         actualizarMargen(id);
+                        recalcularAlertas();
                     }
 
                     // Re-render si cambia algo que afecta alerta (costo a 0, etc.)
@@ -535,9 +542,17 @@
             function actualizarMargen(id) {
                 const p = productosCache[id];
                 if (!p) return;
-                const costo  = parseFloat(p.costod)  || 0;
-                const precio = parseFloat(p.preciod) || 0;
-                p.margen = costo > 0 ? Math.round(((precio - costo) / costo) * 100 * 100) / 100 : null;
+
+                // preciod = costo actual | preciodpro = costo promedio
+                // costod  = precio venta 1
+                const costoActual   = parseFloat(p.preciod)    || 0;
+                const costoPromedio = parseFloat(p.preciodpro) || 0;
+                const costo         = costoPromedio > 0 ? costoPromedio : costoActual;
+                const precio1       = parseFloat(p.costod)     || 0;
+
+                p.margen = (costo > 0 && precio1 > 0)
+                    ? Math.round(((precio1 - costo) / costo) * 100 * 100) / 100
+                    : null;
 
                 const td = el.tablaBody.querySelector(`[data-margen-id="${id}"]`);
                 if (!td) return;
@@ -552,9 +567,14 @@
             function recalcularAlertas() {
                 let alertas = 0;
                 productosOriginales.forEach((p) => {
-                    const costo  = parseFloat(p.costod) || 0;
-                    const precio = parseFloat(p.preciod) || 0;
-                    p.margen = costo > 0 ? Math.round(((precio - costo) / costo) * 100 * 100) / 100 : null;
+                    const costoActual   = parseFloat(p.preciod)    || 0;
+                    const costoPromedio = parseFloat(p.preciodpro) || 0;
+                    const costo         = costoPromedio > 0 ? costoPromedio : costoActual;
+                    const precio1       = parseFloat(p.costod)     || 0;
+
+                    p.margen = (costo > 0 && precio1 > 0)
+                        ? Math.round(((precio1 - costo) / costo) * 100 * 100) / 100
+                        : null;
 
                     let alerta = null;
                     if (p.margen !== null && (p.margen < 5 || p.margen > 80)) {
@@ -562,6 +582,9 @@
                     }
                     if (costo <= 0 && (p.existencia_total || 0) > 0) {
                         alerta = alerta || 'sin_costo';
+                    }
+                    if (precio1 <= 0 && (p.existencia_total || 0) > 0 && alerta === null) {
+                        alerta = 'sin_precio';
                     }
                     p.alerta = alerta;
                     if (alerta) alertas++;

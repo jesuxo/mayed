@@ -1,5 +1,12 @@
 <?php
+/*lo que pasa es que preciod es el costo actual
+preciodpro es el costo promedio
 
+costod es el precio 1 de venta del producto
+
+costod2 es el precio 2 de venta del producto
+
+costod3 es el precio 3 de venta del producto*/
 namespace App\Http\Controllers;
 
 use App\Exports\PlantillaProductosExport;
@@ -292,10 +299,6 @@ class SaprodController extends Controller
         return Excel::download(new SaprodExport($codalte, $fksucursal), $nombre);
     }
 
-    /**
-     * Devuelve las sucursales con conteo de productos/existencias
-     * para una instancia (codalte). Usado por el modal de descarga.
-     */
     public function sucursalesConExistencia($codalte)
     {
         $comercial = session('comercialid') ?: 1;
@@ -2015,6 +2018,8 @@ class SaprodController extends Controller
             ->keyBy('CodItem');
 
         // Margen + alerta de desfase
+        // Margen + alerta de desfase
+        // Margen + alerta de desfase
         foreach ($productos as $p) {
             $p->existencia_total = (float) ($existencias[$p->codprod] ?? 0);
             $s = $stats[$p->codprod] ?? null;
@@ -2022,18 +2027,48 @@ class SaprodController extends Controller
             $p->compradores       = (int) ($s->compradores ?? 0);
             $p->unidades_vendidas = (float) ($s->unidades_vendidas ?? 0);
 
-            $costo  = (float) $p->costod;
-            $precio = (float) $p->preciod;
-            $p->margen = $costo > 0 ? round((($precio - $costo) / $costo) * 100, 2) : null;
+            // 🔥 SEMÁNTICA REAL:
+            // preciod    = costo actual
+            // preciodpro = costo promedio
+            // costod     = precio venta 1
+            // costod2    = precio venta 2
+            // costod3    = precio venta 3
 
-            // 🔥 Alerta: margen fuera de rango (configurable)
+            $costoActual   = (float) $p->preciod;
+            $costoPromedio = (float) $p->preciodpro;
+            $costo         = $costoPromedio > 0 ? $costoPromedio : $costoActual;
+
+            $precio1 = (float) $p->costod;
+            $precio2 = (float) $p->costod2;
+            $precio3 = (float) $p->costod3;
+
+            $p->costo_base = $costo;   // para mostrarlo en la tabla si quieres
+
+            // Margen principal = precio 1 vs costo promedio
+            $p->margen   = ($costo > 0 && $precio1 > 0)
+                ? round((($precio1 - $costo) / $costo) * 100, 2)
+                : null;
+
+            // Margen alternos (opcional, por si quieres mostrarlos)
+            $p->margen2  = ($costo > 0 && $precio2 > 0)
+                ? round((($precio2 - $costo) / $costo) * 100, 2)
+                : null;
+            $p->margen3  = ($costo > 0 && $precio3 > 0)
+                ? round((($precio3 - $costo) / $costo) * 100, 2)
+                : null;
+
+            // 🔥 Alerta sobre el margen principal
             $p->alerta = null;
             if ($p->margen !== null && ($p->margen < 5 || $p->margen > 80)) {
                 $p->alerta = $p->margen < 5 ? 'margen_bajo' : 'margen_alto';
             }
-            // Alerta: costod == 0
+            // Alerta: costo en 0 con existencia
             if ($costo <= 0 && $p->existencia_total > 0) {
                 $p->alerta = $p->alerta ?? 'sin_costo';
+            }
+            // Alerta: sin precio de venta 1
+            if ($precio1 <= 0 && $p->existencia_total > 0 && $p->alerta === null) {
+                $p->alerta = 'sin_precio';
             }
         }
 
@@ -2043,14 +2078,13 @@ class SaprodController extends Controller
     public function preciosUpdate(Request $request)
     {
         $request->validate([
-            'id'      => 'required|integer|exists:saprod,id',
-            'campo'   => 'required|in:descrip,marca,preciod,costod,costod2,costod3,activo',
-            'valor'   => 'nullable',
+            'id'    => 'required|integer|exists:saprod,id',
+            'campo' => 'required|in:descrip,marca,preciod,preciodpro,costod,costod2,costod3,activo',
+            'valor' => 'nullable',
         ]);
 
         $producto = Saprod::findOrFail($request->id);
 
-        // Seguridad: solo del comercial actual
         if ((int)$producto->comercial !== (int)session('comercialid', 1)) {
             return response()->json(['error' => 'No autorizado'], 403);
         }
@@ -2058,7 +2092,7 @@ class SaprodController extends Controller
         $campo = $request->campo;
         $valor = $request->valor;
 
-        if (in_array($campo, ['preciod','costod','costod2','costod3'])) {
+        if (in_array($campo, ['preciod','preciodpro','costod','costod2','costod3'])) {
             $valor = (float) str_replace(',', '.', $valor);
             if ($valor < 0) return response()->json(['error' => 'Valor inválido'], 422);
         }
@@ -2069,19 +2103,34 @@ class SaprodController extends Controller
         $producto->{$campo} = $valor;
         $producto->save();
 
-        // Si cambia algo descriptivo o de instancia, replicar en otros comerciales (como en update())
         if (in_array($campo, ['descrip','marca'])) {
             Saprod::where('codprod', $producto->codprod)
                 ->where('id', '<>', $producto->id)
                 ->update([$campo => $valor]);
         }
 
+        // 🔥 Recalcular margen con semántica correcta
+        $costoActual   = (float) $producto->preciod;
+        $costoPromedio = (float) $producto->preciodpro;
+        $costo         = $costoPromedio > 0 ? $costoPromedio : $costoActual;
+        $precio1       = (float) $producto->costod;
+
+        $margen = ($costo > 0 && $precio1 > 0)
+            ? round((($precio1 - $costo) / $costo) * 100, 2)
+            : null;
+
         return response()->json([
-            'ok'      => true,
-            'id'      => $producto->id,
-            'campo'   => $campo,
-            'valor'   => $producto->{$campo},
-            'updated' => $producto->updated_at->format('d/m/Y H:i'),
+            'ok'         => true,
+            'id'         => $producto->id,
+            'campo'      => $campo,
+            'valor'      => $producto->{$campo},
+            'preciod'    => (float) $producto->preciod,
+            'preciodpro' => (float) $producto->preciodpro,
+            'costod'     => (float) $producto->costod,
+            'costod2'    => (float) $producto->costod2,
+            'costod3'    => (float) $producto->costod3,
+            'margen'     => $margen,
+            'updated'    => $producto->updated_at->format('d/m/Y H:i'),
         ]);
     }
 
@@ -2179,12 +2228,12 @@ class SaprodController extends Controller
                         }
                     });
             })
-            ->orderBy('preciod')
+            ->orderBy('preciodpro')
             ->limit(50)
-            ->get(['id','codprod','descrip','marca','preciod','costod','costod2','costod3']);
+            ->get(['id','codprod','descrip','marca','preciod','preciodpro','costod','costod2','costod3']);
 
         return response()->json([
-            'base' => $p->only(['id','codprod','descrip','marca','preciod','costod']),
+            'base' => $p->only(['id','codprod','descrip','marca','preciod','preciodpro','costod']),
             'similares' => $similares,
         ]);
     }
