@@ -106,11 +106,20 @@
                                 </li>
                             @endif
 
-                            <li class="nav-item  ">
+                            <li class="nav-item d-none  ">
                                 <a href="/sugerir-transferencias" class="nav-link" data-key="t-transfer-suggestions">
                                     <i class="bi bi-arrow-left-right me-2 text-warning"></i>
                                     <span class="fw-semibold">Sugerir Transferencias</span>
                                     <span class="badge bg-danger ms-2 rounded-pill">Nuevo</span>
+                                </a>
+                            </li>
+
+                            {{-- Análisis y Ajuste de Precios --}}
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('saprod.precios.*') ? 'active' : '' }}"
+                                   href="{{ route('saprod.precios.index') }}">
+                                    <i class="fas fa-tags nav-icon"></i>
+                                    <span>Análisis de Precios</span>
                                 </a>
                             </li>
                         </ul>

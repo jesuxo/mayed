@@ -1927,4 +1927,259 @@ class SaprodController extends Controller
             ]
         ]);
     }
+
+    public function preciosIndex()
+    {
+        $comercial = session('comercialid', 1);
+
+        $instancias = Sainsta::selectRaw("concat(repeat('&nbsp;',((nivel-1)*4)), Descrip) as label, descrip, id, nivel, codinst, codalte")
+            ->where('comercial', $comercial)
+            ->where('tipoins', 0)
+            ->orderBy('codalte', 'asc')
+            ->get();
+
+        $marcas = Saprod::where('comercial', $comercial)
+            ->whereNotNull('marca')->where('marca', '<>', '')
+            ->distinct()->orderBy('marca')->pluck('marca');
+
+        return view('saprod.precios.index', compact('instancias', 'marcas'));
+    }
+
+    public function preciosBuscar(Request $request)
+    {
+        $comercial = session('comercialid', 1);
+        $q         = trim($request->get('q', ''));
+        $codinst   = $request->get('codinst');
+        $marca     = $request->get('marca');
+        $activo    = $request->get('activo'); // '', '1', '0'
+        $orden     = $request->get('orden', 'updated_at');
+        $limit     = (int) $request->get('limit', 50);
+
+        $query = Saprod::where('comercial', $comercial)
+            ->with(['instancia:id,codinst,descrip,codalte']);
+
+        // Búsqueda tokenizada (mismo patrón que busquedaHomeProd)
+        if ($q !== '') {
+            $tokens = preg_split('/\s+/', str_replace(["'", '"', '*'], '', $q));
+            $query->where(function ($sub) use ($tokens) {
+                foreach ($tokens as $t) {
+                    $sub->where(function ($w) use ($t) {
+                        $w->where('codprod', 'like', "%{$t}%")
+                            ->orWhere('descrip', 'like', "%{$t}%")
+                            ->orWhere('descrip2', 'like', "%{$t}%")
+                            ->orWhere('descrip3', 'like', "%{$t}%")
+                            ->orWhere('refere', 'like', "%{$t}%")
+                            ->orWhere('marca', 'like', "%{$t}%");
+                    });
+                }
+            });
+        }
+
+        if ($codinst) $query->where('codinst', $codinst);
+        if ($marca)   $query->where('marca', $marca);
+        if ($activo !== null && $activo !== '') $query->where('activo', $activo);
+
+        $allowed = ['updated_at','preciod','costod','descrip','codprod'];
+        if (!in_array($orden, $allowed)) $orden = 'updated_at';
+
+        $productos = $query->orderBy($orden, 'desc')->limit($limit)->get();
+
+        // Enriquecer con métricas
+        $codprods = $productos->pluck('codprod');
+
+        // Existencias totales (por sucursal del comercial)
+        $sucursalIds = Sasucursal::where('fk_comercial', $comercial)->pluck('id');
+        $existencias = Saexis::selectRaw('codprod, SUM(existen) as total')
+            ->whereIn('codprod', $codprods)
+            ->whereIn('fk_sucursal', $sucursalIds)
+            ->groupBy('codprod')
+            ->pluck('total', 'codprod');
+
+        // Última venta + N° compradores
+        $stats = DB::table('saitemfac')
+            ->selectRaw("CodItem,
+            MAX(FechaE) as ultima_venta,
+            COUNT(DISTINCT codclie) as compradores,
+            SUM(Cantidad*Signo) as unidades_vendidas")
+            ->whereIn('CodItem', $codprods)
+            ->whereIn('TipoFac', ['A','B','Z','W'])
+            ->where('esserv', 0)
+            ->where('FechaE', '>=', Carbon::now()->subDays(365))
+            ->groupBy('CodItem')
+            ->get()->keyBy('CodItem');
+
+        // Margen + alerta de desfase
+        foreach ($productos as $p) {
+            $p->existencia_total = (float) ($existencias[$p->codprod] ?? 0);
+            $s = $stats[$p->codprod] ?? null;
+            $p->ultima_venta      = $s->ultima_venta ?? null;
+            $p->compradores       = (int) ($s->compradores ?? 0);
+            $p->unidades_vendidas = (float) ($s->unidades_vendidas ?? 0);
+
+            $costo  = (float) $p->costod;
+            $precio = (float) $p->preciod;
+            $p->margen = $costo > 0 ? round((($precio - $costo) / $costo) * 100, 2) : null;
+
+            // 🔥 Alerta: margen fuera de rango (configurable)
+            $p->alerta = null;
+            if ($p->margen !== null && ($p->margen < 5 || $p->margen > 80)) {
+                $p->alerta = $p->margen < 5 ? 'margen_bajo' : 'margen_alto';
+            }
+            // Alerta: costod == 0
+            if ($costo <= 0 && $p->existencia_total > 0) {
+                $p->alerta = $p->alerta ?? 'sin_costo';
+            }
+        }
+
+        return response()->json(['data' => $productos, 'total' => $productos->count()]);
+    }
+
+    public function preciosUpdate(Request $request)
+    {
+        $request->validate([
+            'id'      => 'required|integer|exists:saprod,id',
+            'campo'   => 'required|in:descrip,marca,preciod,costod,costod2,costod3,activo',
+            'valor'   => 'nullable',
+        ]);
+
+        $producto = Saprod::findOrFail($request->id);
+
+        // Seguridad: solo del comercial actual
+        if ((int)$producto->comercial !== (int)session('comercialid', 1)) {
+            return response()->json(['error' => 'No autorizado'], 403);
+        }
+
+        $campo = $request->campo;
+        $valor = $request->valor;
+
+        if (in_array($campo, ['preciod','costod','costod2','costod3'])) {
+            $valor = (float) str_replace(',', '.', $valor);
+            if ($valor < 0) return response()->json(['error' => 'Valor inválido'], 422);
+        }
+        if ($campo === 'activo') {
+            $valor = (int) $valor;
+        }
+
+        $producto->{$campo} = $valor;
+        $producto->save();
+
+        // Si cambia algo descriptivo o de instancia, replicar en otros comerciales (como en update())
+        if (in_array($campo, ['descrip','marca'])) {
+            Saprod::where('codprod', $producto->codprod)
+                ->where('id', '<>', $producto->id)
+                ->update([$campo => $valor]);
+        }
+
+        return response()->json([
+            'ok'      => true,
+            'id'      => $producto->id,
+            'campo'   => $campo,
+            'valor'   => $producto->{$campo},
+            'updated' => $producto->updated_at->format('d/m/Y H:i'),
+        ]);
+    }
+
+    public function preciosToggleActivo(Request $request)
+    {
+        $producto = Saprod::findOrFail($request->id);
+        $producto->activo = $producto->activo ? 0 : 1;
+        $producto->save();
+        return response()->json(['ok' => true, 'activo' => (int)$producto->activo]);
+    }
+
+    public function preciosExistencias($codprod)
+    {
+        $comercial = session('comercialid', 1);
+        $sucursales = Sasucursal::where('fk_comercial', $comercial)->pluck('id');
+
+        $producto = Saprod::where('codprod', $codprod)
+            ->where('comercial', $comercial)
+            ->first();
+
+        $existencias = Saexis::with(['deposito', 'sucursal'])
+            ->where('codprod', $codprod)
+            ->whereIn('fk_sucursal', $sucursales)
+            ->where('existen', '<>', 0)
+            ->get();
+
+        return view('saprod.precios.partials.existencias',
+            compact('existencias', 'producto', 'codprod'));
+    }
+
+    public function preciosVentas(Request $request, $codprod)
+    {
+        $ventas = DB::table('saitemfac as d')
+            ->join('safact as f', function ($j) {
+                $j->on('f.NumeroD', '=', 'd.NumeroD')
+                    ->on('f.TipoFac', '=', 'd.TipoFac')
+                    ->on('f.fk_sucu', '=', 'd.fk_sucursal');
+            })
+            ->join('saclie as c', 'c.codclie', '=', 'f.codclie')
+            ->selectRaw("d.FechaE, d.NumeroD, d.TipoFac,
+                     c.codclie, c.descrip as cliente,
+                     (d.Cantidad*d.Signo) as cantidad,
+                     d.Preciod as precio, d.Costod as costo")
+            ->where('d.CodItem', $codprod)
+            ->where('d.esserv', 0)
+            ->whereIn('d.TipoFac', ['A','B','Z','W'])
+            ->orderByDesc('d.FechaE')
+            ->limit(50)
+            ->get();
+
+        return view('saprod.precios.partials.ventas', compact('ventas', 'codprod'));
+    }
+
+    public function preciosCompradores($codprod)
+    {
+        $compradores = DB::table('saitemfac as d')
+            ->join('safact as f', function ($j) {
+                $j->on('f.NumeroD', '=', 'd.NumeroD')
+                    ->on('f.TipoFac', '=', 'd.TipoFac')
+                    ->on('f.fk_sucu', '=', 'd.fk_sucursal');
+            })
+            ->join('saclie as c', 'c.codclie', '=', 'f.codclie')
+            ->selectRaw("c.codclie, c.descrip as cliente,
+                     COUNT(DISTINCT d.NumeroD) as num_facturas,
+                     SUM(d.Cantidad*d.Signo) as unidades,
+                     AVG(d.Preciod) as precio_promedio,
+                     MAX(d.FechaE) as ultima_compra")
+            ->where('d.CodItem', $codprod)
+            ->where('d.esserv', 0)
+            ->whereIn('d.TipoFac', ['A','B','Z','W'])
+            ->groupBy('c.codclie', 'c.descrip')
+            ->orderByDesc('unidades')
+            ->limit(30)
+            ->get();
+
+        return view('saprod.precios.partials.compradores', compact('compradores', 'codprod'));
+    }
+
+    public function preciosSimilares($id)
+    {
+        $p = Saprod::findOrFail($id);
+        $comercial = $p->comercial;
+
+        $palabras = collect(preg_split('/\s+/', $p->descrip))
+            ->filter(fn($w) => strlen($w) > 3)->take(2);
+
+        $similares = Saprod::where('comercial', $comercial)
+            ->where('id', '<>', $p->id)
+            ->where(function ($q) use ($p, $palabras) {
+                $q->where('codinst', $p->codinst)
+                    ->orWhere(function ($w) use ($p, $palabras) {
+                        $w->where('marca', $p->marca);
+                        foreach ($palabras as $pal) {
+                            $w->where('descrip', 'like', "%{$pal}%");
+                        }
+                    });
+            })
+            ->orderBy('preciod')
+            ->limit(50)
+            ->get(['id','codprod','descrip','marca','preciod','costod','costod2','costod3']);
+
+        return response()->json([
+            'base' => $p->only(['id','codprod','descrip','marca','preciod','costod']),
+            'similares' => $similares,
+        ]);
+    }
 }

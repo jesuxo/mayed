@@ -350,6 +350,19 @@ Route::middleware(['auth'])->group(function () {
         Route::get( '/existencia/celulares/modelos/{inspadre}', 'existenciasCelularesModelos');
     });
 
+    // Reutiliza el prefijo saprod que ya tienes
+    Route::prefix('saprod/precios')->name('saprod.precios.')->group(function () {
+        Route::get('/', [SaprodController::class, 'preciosIndex'])->name('index');
+        Route::post('/buscar', [SaprodController::class, 'preciosBuscar'])->name('buscar');
+        Route::post('/update', [SaprodController::class, 'preciosUpdate'])->name('update');
+        Route::post('/toggle-activo', [SaprodController::class, 'preciosToggleActivo'])->name('toggle-activo');
+
+        // Modal de contexto por producto
+        Route::get('/{codprod}/existencias', [SaprodController::class, 'preciosExistencias'])->name('existencias');
+        Route::get('/{codprod}/ventas', [SaprodController::class, 'preciosVentas'])->name('ventas');
+        Route::get('/{codprod}/compradores', [SaprodController::class, 'preciosCompradores'])->name('compradores');
+    });
+
     Route::prefix('productos-imagenes')->name('productos.imagenes.')->group(function () {
         Route::get('/{codprod}', [SaprodImagenController::class, 'getImagenes'])->name('get');
         Route::get('/{codprod}/principal', [SaprodImagenController::class, 'getImagenPrincipal'])->name('get-principal');
