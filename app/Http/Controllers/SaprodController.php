@@ -2167,13 +2167,22 @@ class SaprodController extends Controller
             ->join('safact as f', function ($j) {
                 $j->on('f.NumeroD', '=', 'd.NumeroD')
                     ->on('f.TipoFac', '=', 'd.TipoFac')
-                    ->on('f.fk_sucursal', '=', 'd.fk_sucursal'); // ajusta el nombre real de la columna sucursal en safact
+                    ->on('f.fk_sucu', '=', 'd.fk_sucursal');
             })
             ->join('saclie as c', 'c.codclie', '=', 'f.codclie')
-            ->selectRaw("d.FechaE, d.NumeroD, d.TipoFac,
-                     f.codclie, c.descrip as cliente,
-                     (d.Cantidad * d.Signo) as cantidad,
-                     d.Preciod as precio, d.Costod as costo")
+            ->selectRaw("
+            d.FechaE,
+            d.NumeroD,
+            d.TipoFac,
+            f.codclie,
+            c.descrip as cliente,
+            (d.Cantidad * d.Signo)   as cantidad,
+            d.Costod                 as precio1,
+            d.Costod2                as precio2,
+            d.Costod3                as precio3,
+            d.Preciod                as costo_actual,
+            d.Preciodpro             as costo_promedio
+        ")
             ->where('d.CodItem', $codprod)
             ->where('d.esserv', 0)
             ->whereIn('d.TipoFac', ['A','B','Z','W'])
@@ -2193,11 +2202,15 @@ class SaprodController extends Controller
                     ->on('f.fk_sucursal', '=', 'd.fk_sucursal');
             })
             ->join('saclie as c', 'c.codclie', '=', 'f.codclie')
-            ->selectRaw("f.codclie, c.descrip as cliente,
-                     COUNT(DISTINCT d.NumeroD) as num_facturas,
-                     SUM(d.Cantidad * d.Signo) as unidades,
-                     AVG(d.Preciod) as precio_promedio,
-                     MAX(d.FechaE) as ultima_compra")
+            ->selectRaw("
+                        f.codclie,
+                        c.descrip as cliente,
+                        COUNT(DISTINCT d.NumeroD) as num_facturas,
+                        SUM(d.Cantidad * d.Signo) as unidades,
+                        AVG(d.Costod)            as precio_promedio,
+                        AVG(d.Preciod)           as costo_promedio,
+                        MAX(d.FechaE)            as ultima_compra
+                    ")
             ->where('d.CodItem', $codprod)
             ->where('d.esserv', 0)
             ->whereIn('d.TipoFac', ['A','B','Z','W'])
