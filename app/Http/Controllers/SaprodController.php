@@ -2185,7 +2185,7 @@ class SaprodController extends Controller
             f.codclie,
             c.descrip                          as cliente,
             (d.Cantidad * d.Signo)             as cantidad,
-            d.Costod                           as precio_cobrado,
+            d.Costodoriginal                   as precio_cobrado,
             d.Preciod                          as costo_promedio_venta
         ")
             ->where('d.CodItem', $codprod)
