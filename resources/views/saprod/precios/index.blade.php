@@ -78,8 +78,9 @@
                     <div class="col-md-2">
                         <select id="orden" class="form-select" title="Ordenar por">
                             <option value="updated_at">Últimos actualizados</option>
-                            <option value="preciod">Precio (mayor)</option>
-                            <option value="costod">Costo (mayor)</option>
+                            <option value="preciodpro">Costo promedio (mayor)</option>
+                            <option value="preciod">Costo actual (mayor)</option>
+                            <option value="costod">Precio 1 (mayor)</option>
                             <option value="descrip">Descripción A-Z</option>
                             <option value="codprod">Código A-Z</option>
                         </select>
@@ -129,7 +130,7 @@
                         </thead>
                         <tbody>
                         <tr>
-                            <td colspan="13" class="text-center text-muted py-4">
+                            <td colspan="14" class="text-center text-muted py-4">
                                 Escribe o ajusta filtros para comenzar la búsqueda…
                             </td>
                         </tr>
@@ -268,16 +269,14 @@
                 debounceTimer = setTimeout(fn, ms);
             }
 
-            // ============================================================
-            // BÚSQUEDA
-            // ============================================================
             async function buscar() {
                 if (abortBuscar) abortBuscar.abort();
                 abortBuscar = new AbortController();
                 const searchId = ++ultimaBusquedaId;
 
                 el.totalRes.textContent = 'Buscando…';
-                el.tablaBody.innerHTML = '<tr><td colspan="13" class="text-center py-4"><span class="spinner-border spinner-border-sm"></span> Buscando…</td></tr>';
+                // 🔥 colspan=14 (antes 13)
+                el.tablaBody.innerHTML = '<tr><td colspan="14" class="text-center py-4"><span class="spinner-border spinner-border-sm"></span> Buscando…</td></tr>';
 
                 const params = new URLSearchParams({
                     q:       el.q.value.trim(),
@@ -289,7 +288,7 @@
                 });
 
                 try {
-                    const res  = await fetch(ROUTES.buscar, {
+                    const res = await fetch(ROUTES.buscar, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/x-www-form-urlencoded',
@@ -300,7 +299,6 @@
                         signal: abortBuscar.signal,
                     });
 
-                    // 🔥 Descarta respuestas viejas (si llegó otra búsqueda más nueva)
                     if (searchId !== ultimaBusquedaId) return;
 
                     const data = await res.json();
@@ -309,28 +307,22 @@
                 } catch (e) {
                     if (e.name === 'AbortError') return;
                     console.error(e);
-                    el.tablaBody.innerHTML = '<tr><td colspan="13" class="text-center text-danger py-4">Error al buscar</td></tr>';
+                    el.tablaBody.innerHTML = '<tr><td colspan="14" class="text-center text-danger py-4">Error al buscar</td></tr>';
                     el.totalRes.textContent = 'Error';
                 }
             }
 
-            // ============================================================
-            // RENDER TABLA
-            // ============================================================
             function renderTabla(productos) {
                 productosCache = {};
                 const alertaFiltro = el.filtroAlerta.value;
 
-                // Contar alertas sobre el array COMPLETO (no el filtrado)
                 let alertas = 0;
                 productos.forEach((p) => {
                     productosCache[p.id] = p;
                     if (p.alerta) alertas++;
                 });
-
                 el.alertas.textContent = alertas + ' alertas';
 
-                // Filtrar en cliente por alerta
                 const visibles = alertaFiltro
                     ? productos.filter((p) => p.alerta === alertaFiltro)
                     : productos;
@@ -340,7 +332,7 @@
                     : `${productos.length} productos`;
 
                 if (!visibles.length) {
-                    el.tablaBody.innerHTML = '<tr><td colspan="13" class="text-center text-muted py-4">Sin resultados</td></tr>';
+                    el.tablaBody.innerHTML = '<tr><td colspan="14" class="text-center text-muted py-4">Sin resultados</td></tr>';
                     return;
                 }
 
@@ -356,50 +348,65 @@
                     const rowClassActivo = p.activo == 0 ? 'opacity-50' : '';
 
                     return `
-                        <tr data-id="${p.id}" class="${rowClass} ${rowClassActivo}">
-                          <td><code>${esc(p.codprod)}</code></td>
-                          <td>
-                            <div contenteditable="true" class="editable" data-campo="descrip" data-id="${p.id}"
-                                 data-original="${esc(p.descrip)}" title="Click para editar">${esc(p.descrip)}</div>
-                          </td>
-                          <td>
-                            <div contenteditable="true" class="editable" data-campo="marca" data-id="${p.id}"
-                                 data-original="${esc(p.marca)}" title="Click para editar">${esc(p.marca || '')}</div>
-                          </td>
-                          <td class="text-end">
-                            <div contenteditable="true" class="editable text-end" data-campo="preciod" data-id="${p.id}"
-                                 data-original="${p.preciod}" data-tipo="number">${fmtMoney(p.preciod)}</div>
-                          </td>
-                          <td class="text-end">
-                            <div contenteditable="true" class="editable text-end" data-campo="costod" data-id="${p.id}"
-                                 data-original="${p.costod}" data-tipo="number">${fmtMoney(p.costod)}</div>
-                          </td>
-                          <td class="text-end">
-                            <div contenteditable="true" class="editable text-end" data-campo="costod2" data-id="${p.id}"
-                                 data-original="${p.costod2}" data-tipo="number">${fmtMoney(p.costod2)}</div>
-                          </td>
-                          <td class="text-end">
-                            <div contenteditable="true" class="editable text-end" data-campo="costod3" data-id="${p.id}"
-                                 data-original="${p.costod3}" data-tipo="number">${fmtMoney(p.costod3)}</div>
-                          </td>
-                          <td class="text-end ${margenClass}" data-margen-id="${p.id}">${p.margen !== null ? p.margen + '%' : '—'}</td>
-                          <td class="text-end">${fmtMoney(p.existencia_total)}</td>
-                          <td>${p.ultima_venta ? fmtDate(p.ultima_venta) : '<span class="text-muted">Nunca</span>'}</td>
-                          <td class="text-end">
-                            <span class="badge bg-${p.compradores > 0 ? 'primary' : 'secondary'}">${p.compradores}</span>
-                          </td>
-                          <td class="text-center">
-                            <div class="form-check form-switch d-inline-block">
-                              <input class="form-check-input chk-activo" type="checkbox" data-id="${p.id}" ${p.activo == 1 ? 'checked' : ''}>
-                            </div>
-                          </td>
-                          <td class="text-end">
-                            <button type="button" class="btn btn-sm btn-outline-primary btn-ver" data-id="${p.id}" title="Ver detalle">
-                              <i class="fas fa-eye"></i>
-                            </button>
-                          </td>
-                        </tr>
-                    `;
+            <tr data-id="${p.id}" class="${rowClass} ${rowClassActivo}">
+              <td><code>${esc(p.codprod)}</code></td>
+              <td>
+                <div contenteditable="true" class="editable" data-campo="descrip" data-id="${p.id}"
+                     data-original="${esc(p.descrip)}" title="Click para editar">${esc(p.descrip)}</div>
+              </td>
+              <td>
+                <div contenteditable="true" class="editable" data-campo="marca" data-id="${p.id}"
+                     data-original="${esc(p.marca)}" title="Click para editar">${esc(p.marca || '')}</div>
+              </td>
+
+              {{-- Costo actual (preciod) --}}
+                    <td class="text-end">
+                      <div contenteditable="true" class="editable text-end" data-campo="preciod" data-id="${p.id}"
+                     data-original="${p.preciod}" data-tipo="number">${fmtMoney(p.preciod)}</div>
+              </td>
+
+              {{-- Costo promedio (preciodpro)  🔥 NUEVA CELDA --}}
+                    <td class="text-end">
+                      <div contenteditable="true" class="editable text-end" data-campo="preciodpro" data-id="${p.id}"
+                     data-original="${p.preciodpro}" data-tipo="number">${fmtMoney(p.preciodpro)}</div>
+              </td>
+
+              {{-- Precio venta 1 (costod) --}}
+                    <td class="text-end">
+                      <div contenteditable="true" class="editable text-end" data-campo="costod" data-id="${p.id}"
+                     data-original="${p.costod}" data-tipo="number">${fmtMoney(p.costod)}</div>
+              </td>
+
+              {{-- Precio venta 2 (costod2) --}}
+                    <td class="text-end">
+                      <div contenteditable="true" class="editable text-end" data-campo="costod2" data-id="${p.id}"
+                     data-original="${p.costod2}" data-tipo="number">${fmtMoney(p.costod2)}</div>
+              </td>
+
+              {{-- Precio venta 3 (costod3) --}}
+                    <td class="text-end">
+                      <div contenteditable="true" class="editable text-end" data-campo="costod3" data-id="${p.id}"
+                     data-original="${p.costod3}" data-tipo="number">${fmtMoney(p.costod3)}</div>
+              </td>
+
+              <td class="text-end ${margenClass}" data-margen-id="${p.id}">${p.margen !== null ? p.margen + '%' : '—'}</td>
+              <td class="text-end">${fmtMoney(p.existencia_total)}</td>
+              <td>${p.ultima_venta ? fmtDate(p.ultima_venta) : '<span class="text-muted">Nunca</span>'}</td>
+              <td class="text-end">
+                <span class="badge bg-${p.compradores > 0 ? 'primary' : 'secondary'}">${p.compradores}</span>
+              </td>
+              <td class="text-center">
+                <div class="form-check form-switch d-inline-block">
+                  <input class="form-check-input chk-activo" type="checkbox" data-id="${p.id}" ${p.activo == 1 ? 'checked' : ''}>
+                </div>
+              </td>
+              <td class="text-end">
+                <button type="button" class="btn btn-sm btn-outline-primary btn-ver" data-id="${p.id}" title="Ver detalle">
+                  <i class="fas fa-eye"></i>
+                </button>
+              </td>
+            </tr>
+        `;
                 });
 
                 el.tablaBody.innerHTML = rows.join('');
@@ -407,7 +414,6 @@
                 bindToggles();
                 bindVer();
             }
-
             // ============================================================
             // EDICIÓN INLINE
             // ============================================================
@@ -563,7 +569,6 @@
                             : 'text-success');
             }
 
-            // Recalcular alerta del producto afectado y actualizar contador
             function recalcularAlertas() {
                 let alertas = 0;
                 productosOriginales.forEach((p) => {

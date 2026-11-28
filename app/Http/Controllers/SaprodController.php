@@ -1982,7 +1982,7 @@ class SaprodController extends Controller
         if ($marca)   $query->where('marca', $marca);
         if ($activo !== null && $activo !== '') $query->where('activo', $activo);
 
-        $allowed = ['updated_at','preciod','costod','descrip','codprod'];
+        $allowed = ['updated_at','preciod','preciodpro','costod','descrip','codprod'];
         if (!in_array($orden, $allowed)) $orden = 'updated_at';
 
         $productos = $query->orderBy($orden, 'desc')->limit($limit)->get();
