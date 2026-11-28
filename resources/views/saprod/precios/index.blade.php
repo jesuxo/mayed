@@ -1,5 +1,9 @@
-@extends('layouts.app')
-
+@extends('layouts.master')
+@section('title')
+    Analisis de precios
+@endsection
+@section('css')
+@endsection
 @section('content')
     <div class="container-fluid py-3">
 
