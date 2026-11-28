@@ -3,6 +3,22 @@
     Analisis de precios
 @endsection
 @section('css')
+    <style>
+        .editable {
+            padding: 2px 6px;
+            border-radius: 4px;
+            min-height: 1.5em;
+            outline: none;
+            transition: background-color .15s;
+            cursor: text;
+        }
+        .editable:hover  { background: #f1f5f9; }
+        .editable:focus  { background: #fff; box-shadow: 0 0 0 2px #0d6efd inset; }
+        .editable.editando { background: #fff; box-shadow: 0 0 0 2px #0d6efd inset; }
+        #tablaPrecios tbody tr:hover { background: #f8fafc; }
+        #tablaPrecios .table-danger  { background: #f8d7da55 !important; }
+        #tablaPrecios .table-warning { background: #fff3cd55 !important; }
+    </style>
 @endsection
 @section('content')
     <div class="container-fluid py-3">
@@ -171,7 +187,7 @@
     </div>
 @endsection
 
-@push('scripts')
+@section('scripts')
     <script>
         (function () {
             'use strict';
@@ -180,12 +196,10 @@
             // CONFIG
             // ============================================================
             const ROUTES = {
-                buscar:         "{{ route('saprod.precios.buscar') }}",
-                update:         "{{ route('saprod.precios.update') }}",
-                toggleActivo:   "{{ route('saprod.precios.toggle-activo') }}",
-                existencias:    "{{ url('saprod/precios') }}", // se concatena /{codprod}/existencias
-                ventas:         "{{ url('saprod/precios') }}",
-                compradores:    "{{ url('saprod/precios') }}",
+                buscar:       "{{ route('saprod.precios.buscar') }}",
+                update:       "{{ route('saprod.precios.update') }}",
+                toggleActivo: "{{ route('saprod.precios.toggle-activo') }}",
+                base:         "{{ url('saprod/precios') }}",
             };
             const CSRF = "{{ csrf_token() }}";
 
@@ -209,12 +223,18 @@
                 toastMsg:     document.getElementById('toastFeedbackMsg'),
             };
 
-            let modal           = null;
-            let toast           = null;
-            let productosCache  = {};  // id -> producto
-            let ultimoProducto  = null;
-            let tabActiva       = 'existencias';
-            let debounceTimer   = null;
+            // Estado
+            let modal              = null;
+            let toast              = null;
+            let productosCache     = {};   // id -> producto (mutable para edición)
+            let productosOriginales = [];  // array tal cual llegó del server (para filtros en cliente)
+            let ultimoProducto     = null;
+            let tabActiva          = 'existencias';
+            let debounceTimer      = null;
+            let abortBuscar        = null;
+            let abortTab           = null;
+            let ultimaBusquedaId   = 0;
+            let guardando          = false;
 
             // ============================================================
             // UTILIDADES
@@ -225,7 +245,7 @@
             };
             const fmtDate = (s) => {
                 if (!s) return '—';
-                const d = new Date(s.replace(' ', 'T'));
+                const d = new Date(String(s).replace(' ', 'T'));
                 if (isNaN(d)) return s;
                 return d.toLocaleDateString('es-VE');
             };
@@ -250,6 +270,11 @@
             // BÚSQUEDA
             // ============================================================
             async function buscar() {
+                if (abortBuscar) abortBuscar.abort();
+                abortBuscar = new AbortController();
+                const searchId = ++ultimaBusquedaId;
+
+                el.totalRes.textContent = 'Buscando…';
                 el.tablaBody.innerHTML = '<tr><td colspan="13" class="text-center py-4"><span class="spinner-border spinner-border-sm"></span> Buscando…</td></tr>';
 
                 const params = new URLSearchParams({
@@ -264,37 +289,60 @@
                 try {
                     const res  = await fetch(ROUTES.buscar, {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'X-CSRF-TOKEN': CSRF,
+                            'Accept': 'application/json',
+                        },
                         body: params.toString(),
+                        signal: abortBuscar.signal,
                     });
+
+                    // 🔥 Descarta respuestas viejas (si llegó otra búsqueda más nueva)
+                    if (searchId !== ultimaBusquedaId) return;
+
                     const data = await res.json();
-                    renderTabla(data.data || []);
+                    productosOriginales = data.data || [];
+                    renderTabla(productosOriginales);
                 } catch (e) {
+                    if (e.name === 'AbortError') return;
                     console.error(e);
                     el.tablaBody.innerHTML = '<tr><td colspan="13" class="text-center text-danger py-4">Error al buscar</td></tr>';
+                    el.totalRes.textContent = 'Error';
                 }
             }
 
+            // ============================================================
+            // RENDER TABLA
+            // ============================================================
             function renderTabla(productos) {
                 productosCache = {};
-                el.totalRes.textContent = productos.length + ' productos';
+                const alertaFiltro = el.filtroAlerta.value;
 
-                if (!productos.length) {
+                // Contar alertas sobre el array COMPLETO (no el filtrado)
+                let alertas = 0;
+                productos.forEach((p) => {
+                    productosCache[p.id] = p;
+                    if (p.alerta) alertas++;
+                });
+
+                el.alertas.textContent = alertas + ' alertas';
+
+                // Filtrar en cliente por alerta
+                const visibles = alertaFiltro
+                    ? productos.filter((p) => p.alerta === alertaFiltro)
+                    : productos;
+
+                el.totalRes.textContent = alertaFiltro && visibles.length !== productos.length
+                    ? `${visibles.length} de ${productos.length} productos`
+                    : `${productos.length} productos`;
+
+                if (!visibles.length) {
                     el.tablaBody.innerHTML = '<tr><td colspan="13" class="text-center text-muted py-4">Sin resultados</td></tr>';
-                    el.alertas.textContent = '0 alertas';
                     return;
                 }
 
-                let alertas = 0;
-                const alertaFiltro = el.filtroAlerta.value;
-                const rows = [];
-
-                productos.forEach((p) => {
-                    productosCache[p.id] = p;
-
-                    if (p.alerta) alertas++;
-                    if (alertaFiltro && p.alerta !== alertaFiltro) return;
-
+                const rows = visibles.map((p) => {
                     const margenClass = p.margen === null ? 'text-muted'
                         : p.margen < 5  ? 'text-danger fw-bold'
                             : p.margen > 80 ? 'text-warning fw-bold'
@@ -305,59 +353,53 @@
                             : '';
                     const rowClassActivo = p.activo == 0 ? 'opacity-50' : '';
 
-                    rows.push(`
-        <tr data-id="${p.id}" class="${rowClass} ${rowClassActivo}">
-          <td><code>${esc(p.codprod)}</code></td>
-          <td>
-            <div contenteditable="true" class="editable" data-campo="descrip" data-id="${p.id}"
-                 data-original="${esc(p.descrip)}" title="Click para editar">${esc(p.descrip)}</div>
-          </td>
-          <td>
-            <div contenteditable="true" class="editable" data-campo="marca" data-id="${p.id}"
-                 data-original="${esc(p.marca)}" title="Click para editar">${esc(p.marca || '')}</div>
-          </td>
-          <td class="text-end">
-            <div contenteditable="true" class="editable text-end" data-campo="preciod" data-id="${p.id}"
-                 data-original="${p.preciod}" data-tipo="number">${fmtMoney(p.preciod)}</div>
-          </td>
-          <td class="text-end">
-            <div contenteditable="true" class="editable text-end" data-campo="costod" data-id="${p.id}"
-                 data-original="${p.costod}" data-tipo="number">${fmtMoney(p.costod)}</div>
-          </td>
-          <td class="text-end">
-            <div contenteditable="true" class="editable text-end" data-campo="costod2" data-id="${p.id}"
-                 data-original="${p.costod2}" data-tipo="number">${fmtMoney(p.costod2)}</div>
-          </td>
-          <td class="text-end">
-            <div contenteditable="true" class="editable text-end" data-campo="costod3" data-id="${p.id}"
-                 data-original="${p.costod3}" data-tipo="number">${fmtMoney(p.costod3)}</div>
-          </td>
-          <td class="text-end ${margenClass}" data-margen-id="${p.id}">${p.margen !== null ? p.margen + '%' : '—'}</td>
-          <td class="text-end">${fmtMoney(p.existencia_total)}</td>
-          <td>${p.ultima_venta ? fmtDate(p.ultima_venta) : '<span class="text-muted">Nunca</span>'}</td>
-          <td class="text-end">
-            <span class="badge bg-${p.compradores > 0 ? 'primary' : 'secondary'}">${p.compradores}</span>
-          </td>
-          <td class="text-center">
-            <div class="form-check form-switch d-inline-block">
-              <input class="form-check-input chk-activo" type="checkbox" data-id="${p.id}" ${p.activo == 1 ? 'checked' : ''}>
-            </div>
-          </td>
-          <td class="text-end">
-            <button type="button" class="btn btn-sm btn-outline-primary btn-ver" data-id="${p.id}" title="Ver detalle">
-              <i class="fas fa-eye"></i>
-            </button>
-          </td>
-        </tr>
-      `);
+                    return `
+                        <tr data-id="${p.id}" class="${rowClass} ${rowClassActivo}">
+                          <td><code>${esc(p.codprod)}</code></td>
+                          <td>
+                            <div contenteditable="true" class="editable" data-campo="descrip" data-id="${p.id}"
+                                 data-original="${esc(p.descrip)}" title="Click para editar">${esc(p.descrip)}</div>
+                          </td>
+                          <td>
+                            <div contenteditable="true" class="editable" data-campo="marca" data-id="${p.id}"
+                                 data-original="${esc(p.marca)}" title="Click para editar">${esc(p.marca || '')}</div>
+                          </td>
+                          <td class="text-end">
+                            <div contenteditable="true" class="editable text-end" data-campo="preciod" data-id="${p.id}"
+                                 data-original="${p.preciod}" data-tipo="number">${fmtMoney(p.preciod)}</div>
+                          </td>
+                          <td class="text-end">
+                            <div contenteditable="true" class="editable text-end" data-campo="costod" data-id="${p.id}"
+                                 data-original="${p.costod}" data-tipo="number">${fmtMoney(p.costod)}</div>
+                          </td>
+                          <td class="text-end">
+                            <div contenteditable="true" class="editable text-end" data-campo="costod2" data-id="${p.id}"
+                                 data-original="${p.costod2}" data-tipo="number">${fmtMoney(p.costod2)}</div>
+                          </td>
+                          <td class="text-end">
+                            <div contenteditable="true" class="editable text-end" data-campo="costod3" data-id="${p.id}"
+                                 data-original="${p.costod3}" data-tipo="number">${fmtMoney(p.costod3)}</div>
+                          </td>
+                          <td class="text-end ${margenClass}" data-margen-id="${p.id}">${p.margen !== null ? p.margen + '%' : '—'}</td>
+                          <td class="text-end">${fmtMoney(p.existencia_total)}</td>
+                          <td>${p.ultima_venta ? fmtDate(p.ultima_venta) : '<span class="text-muted">Nunca</span>'}</td>
+                          <td class="text-end">
+                            <span class="badge bg-${p.compradores > 0 ? 'primary' : 'secondary'}">${p.compradores}</span>
+                          </td>
+                          <td class="text-center">
+                            <div class="form-check form-switch d-inline-block">
+                              <input class="form-check-input chk-activo" type="checkbox" data-id="${p.id}" ${p.activo == 1 ? 'checked' : ''}>
+                            </div>
+                          </td>
+                          <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-primary btn-ver" data-id="${p.id}" title="Ver detalle">
+                              <i class="fas fa-eye"></i>
+                            </button>
+                          </td>
+                        </tr>
+                    `;
                 });
 
-                el.alertas.textContent = alertas + ' alertas';
-
-                if (!rows.length) {
-                    el.tablaBody.innerHTML = '<tr><td colspan="13" class="text-center text-muted py-4">Sin resultados (filtro de alerta activo)</td></tr>';
-                    return;
-                }
                 el.tablaBody.innerHTML = rows.join('');
                 bindEditables();
                 bindToggles();
@@ -369,22 +411,35 @@
             // ============================================================
             function bindEditables() {
                 el.tablaBody.querySelectorAll('.editable').forEach((cell) => {
+                    // Bloquear pegado de HTML
+                    cell.addEventListener('paste', (e) => {
+                        e.preventDefault();
+                        const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+                        document.execCommand('insertText', false, text);
+                    });
+
                     cell.addEventListener('focus', () => {
                         if (cell.dataset.tipo === 'number') {
                             cell.textContent = cell.dataset.original;
                         }
                         document.execCommand('selectAll', false, null);
+                        cell.classList.add('editando');
                     });
 
                     cell.addEventListener('keydown', (e) => {
                         if (e.key === 'Enter') { e.preventDefault(); cell.blur(); }
                         if (e.key === 'Escape') {
-                            cell.textContent = cell.dataset.original;
+                            cell.textContent = cell.dataset.tipo === 'number'
+                                ? fmtMoney(cell.dataset.original)
+                                : cell.dataset.original;
                             cell.blur();
                         }
                     });
 
                     cell.addEventListener('blur', async () => {
+                        cell.classList.remove('editando');
+                        if (guardando) return;
+
                         const original = String(cell.dataset.original ?? '');
                         let nuevo      = (cell.textContent || '').trim();
 
@@ -400,23 +455,30 @@
                             }
                         }
 
-                        if (nuevo === original) return;
+                        if (nuevo === original) {
+                            // No cambió: re-formatear si es número
+                            if (cell.dataset.tipo === 'number') cell.textContent = fmtMoney(original);
+                            return;
+                        }
 
                         await guardarCampo(cell.dataset.id, cell.dataset.campo, nuevo, cell);
                     });
-
-                    // Estilo visual al editar
-                    cell.addEventListener('focus', () => cell.classList.add('editando'));
-                    cell.addEventListener('blur',  () => cell.classList.remove('editando'));
                 });
             }
 
             async function guardarCampo(id, campo, valor, cell) {
+                guardando = true;
+                if (cell) cell.style.pointerEvents = 'none';
+
                 try {
                     const body = new URLSearchParams({ id, campo, valor });
                     const res  = await fetch(ROUTES.update, {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'X-CSRF-TOKEN': CSRF,
+                            'Accept': 'application/json',
+                        },
                         body: body.toString(),
                     });
                     const data = await res.json();
@@ -424,7 +486,7 @@
                     if (!res.ok || data.error) {
                         showToast(data.error || 'Error al guardar', 'danger');
                         if (cell) {
-                            cell.textContent = campo === 'preciod' || campo.startsWith('costo')
+                            cell.textContent = (campo === 'preciod' || campo.startsWith('costod'))
                                 ? fmtMoney(cell.dataset.original)
                                 : cell.dataset.original;
                         }
@@ -433,21 +495,40 @@
 
                     if (cell) {
                         cell.dataset.original = data.valor;
-                        cell.textContent = (campo === 'preciod' || campo.startsWith('costo'))
+                        cell.textContent = (campo === 'preciod' || campo.startsWith('costod'))
                             ? fmtMoney(data.valor)
                             : data.valor;
                     }
 
-                    // Actualizar margen en caliente si cambió un precio/costo
+                    // 🔥 BUGFIX: sincronizar cache y array original
+                    if (productosCache[id]) {
+                        productosCache[id][campo] = data.valor;
+                    }
+                    const enOriginal = productosOriginales.find((x) => String(x.id) === String(id));
+                    if (enOriginal) enOriginal[campo] = data.valor;
+
+                    // Recalcular margen si cambió precio/costo
                     if (campo === 'preciod' || campo.startsWith('costod')) {
                         actualizarMargen(id);
                     }
 
-                    // Reflejar en otros comerciales (descrip/marca): recargar no necesario, solo toast
+                    // Re-render si cambia algo que afecta alerta (costo a 0, etc.)
+                    if (campo === 'preciod' || campo === 'costod') {
+                        recalcularAlertas();
+                    }
+
                     showToast('Guardado ✓', 'success');
                 } catch (e) {
                     console.error(e);
                     showToast('Error de red', 'danger');
+                    if (cell) {
+                        cell.textContent = (campo === 'preciod' || campo.startsWith('costod'))
+                            ? fmtMoney(cell.dataset.original)
+                            : cell.dataset.original;
+                    }
+                } finally {
+                    guardando = false;
+                    if (cell) cell.style.pointerEvents = '';
                 }
             }
 
@@ -467,6 +548,27 @@
                             : 'text-success');
             }
 
+            // Recalcular alerta del producto afectado y actualizar contador
+            function recalcularAlertas() {
+                let alertas = 0;
+                productosOriginales.forEach((p) => {
+                    const costo  = parseFloat(p.costod) || 0;
+                    const precio = parseFloat(p.preciod) || 0;
+                    p.margen = costo > 0 ? Math.round(((precio - costo) / costo) * 100 * 100) / 100 : null;
+
+                    let alerta = null;
+                    if (p.margen !== null && (p.margen < 5 || p.margen > 80)) {
+                        alerta = p.margen < 5 ? 'margen_bajo' : 'margen_alto';
+                    }
+                    if (costo <= 0 && (p.existencia_total || 0) > 0) {
+                        alerta = alerta || 'sin_costo';
+                    }
+                    p.alerta = alerta;
+                    if (alerta) alertas++;
+                });
+                el.alertas.textContent = alertas + ' alertas';
+            }
+
             // ============================================================
             // TOGGLE ACTIVO
             // ============================================================
@@ -477,18 +579,26 @@
                             const body = new URLSearchParams({ id: chk.dataset.id });
                             const res  = await fetch(ROUTES.toggleActivo, {
                                 method: 'POST',
-                                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                                headers: {
+                                    'Content-Type': 'application/x-www-form-urlencoded',
+                                    'X-CSRF-TOKEN': CSRF,
+                                    'Accept': 'application/json',
+                                },
                                 body: body.toString(),
                             });
                             const data = await res.json();
                             if (data.ok) {
                                 const p = productosCache[chk.dataset.id];
                                 if (p) p.activo = data.activo;
+                                const enOriginal = productosOriginales.find((x) => String(x.id) === String(chk.dataset.id));
+                                if (enOriginal) enOriginal.activo = data.activo;
+
                                 chk.closest('tr').classList.toggle('opacity-50', data.activo == 0);
                                 showToast(data.activo ? 'Producto activado' : 'Producto desactivado', 'success');
                             }
                         } catch (e) {
                             showToast('Error al cambiar estado', 'danger');
+                            chk.checked = !chk.checked; // revertir UI
                         }
                     });
                 });
@@ -521,13 +631,22 @@
 
             async function cargarTab(tab) {
                 if (!ultimoProducto) return;
+                if (abortTab) abortTab.abort();
+                abortTab = new AbortController();
+
                 el.tabsContent.innerHTML = '<div class="text-center text-muted py-5"><span class="spinner-border spinner-border-sm"></span> Cargando…</div>';
-                const url = ROUTES[tab] + '/' + encodeURIComponent(ultimoProducto.codprod) + '/' + tab;
+                const url = ROUTES.base + '/' + encodeURIComponent(ultimoProducto.codprod) + '/' + tab;
+
                 try {
-                    const res  = await fetch(url, { headers: { 'Accept': 'text/html' } });
+                    const res  = await fetch(url, {
+                        headers: { 'Accept': 'text/html' },
+                        signal: abortTab.signal,
+                    });
                     const html = await res.text();
                     el.tabsContent.innerHTML = html;
                 } catch (e) {
+                    if (e.name === 'AbortError') return;
+                    console.error(e);
                     el.tabsContent.innerHTML = '<div class="alert alert-danger">Error al cargar la pestaña</div>';
                 }
             }
@@ -543,15 +662,23 @@
             // ============================================================
             // EVENTOS DE FILTROS
             // ============================================================
-            el.q.addEventListener('input', () => debounce(buscar, 350));
-            [el.codinst, el.marca, el.activo, el.orden, el.limit].forEach((s) => s.addEventListener('change', buscar));
-            el.filtroAlerta.addEventListener('change', () => renderTabla(Object.values(productosCache)));
+            el.q.addEventListener('input', () => debounce(buscar, 300));
+
+            [el.codinst, el.marca, el.activo, el.orden, el.limit].forEach((s) => {
+                s.addEventListener('change', () => buscar());
+            });
+
+            el.filtroAlerta.addEventListener('change', () => {
+                renderTabla(productosOriginales);
+            });
+
             el.btnLimpiar.addEventListener('click', () => {
                 el.q.value = '';
                 el.codinst.value = '';
                 el.marca.value = '';
                 el.activo.value = '';
                 el.orden.value = 'updated_at';
+                el.limit.value = '50';
                 el.filtroAlerta.value = '';
                 buscar();
             });
@@ -561,23 +688,6 @@
 
         })();
     </script>
-@endpush
+@endsection
 
-@push('styles')
-    <style>
-        .editable {
-            padding: 2px 6px;
-            border-radius: 4px;
-            min-height: 1.5em;
-            outline: none;
-            transition: background-color .15s;
-            cursor: text;
-        }
-        .editable:hover  { background: #f1f5f9; }
-        .editable:focus  { background: #fff; box-shadow: 0 0 0 2px #0d6efd inset; }
-        .editable.editando { background: #fff; box-shadow: 0 0 0 2px #0d6efd inset; }
-        #tablaPrecios tbody tr:hover { background: #f8fafc; }
-        #tablaPrecios .table-danger  { background: #f8d7da55 !important; }
-        #tablaPrecios .table-warning { background: #fff3cd55 !important; }
-    </style>
-@endpush
+
