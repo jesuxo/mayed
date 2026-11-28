@@ -10,8 +10,8 @@
                 <th>Sucursal</th>
                 <th>Depósito</th>
                 <th class="text-end">Existencia</th>
-                <th class="text-end">Precio</th>
                 <th class="text-end">Costo</th>
+                <th class="text-end">Precio</th>
                 <th class="text-end">Valor inventario</th>
             </tr>
             </thead>
@@ -19,10 +19,10 @@
             @php $totalExis = 0; $totalVal = 0; @endphp
             @foreach($existencias as $e)
                 @php
-                    $precio    = (float) ($producto->preciod ?? 0);
+                    $precio    = (float) ($producto->preciodpro ?? 0);
                     $costo     = (float) ($producto->costod  ?? 0);
                     $cantidad  = (float) $e->existen;
-                    $valor     = $cantidad * $costo;
+                    $valor     = $cantidad * $precio;
                     $totalExis += $cantidad;
                     $totalVal  += $valor;
                 @endphp
