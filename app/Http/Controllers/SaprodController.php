@@ -1291,11 +1291,32 @@ class SaprodController extends Controller
         $productos = Saprod::where('comercial',$comercial)
             ->whereRaw("codprod not in (select codprod from saprodsucursal where fk_sucursal=$sucursalid )")->limit(1000)->get();
 
-        $productosConImagen = $productos->map(function($producto) {
-            return $producto->toApiArray();
-        });
+        $productosConImagen = $productos->map(fn($p) => $p->toApiArray());
 
-        return response()->json(['success'=>'success', 'newproductos' => $productosConImagen, 'newservicios' => $servicios]);
+        $codprods = $productos->pluck('codprod')->unique()->toArray();
+
+        $preciosClientes = [];
+        if (!empty($codprods)) {
+            $preciosClientes = SaprodPrecioCliente::where('comercial', $comercial)
+                ->whereIn('codprod', $codprods)
+                ->where('activo', 1)
+                ->get()
+                ->map(fn($pc) => [
+                    'codprod'     => $pc->codprod,
+                    'codclie'     => $pc->codclie,
+                    'precio'      => (float) $pc->precio,
+                    'tasa_cambio' => (float) ($pc->tasa_cambio ?? 0),
+                ])
+                ->values()
+                ->toArray();
+        }
+
+        return response()->json([
+            'success'           => 'success',
+            'newproductos'      => $productosConImagen,
+            'newservicios'      => $servicios,
+            'precios_clientes'  => $preciosClientes,
+        ]);
     }
 
     public function productosinstsancias(Request $request)
@@ -2028,8 +2049,6 @@ class SaprodController extends Controller
             ->keyBy('CodItem');
 
         // Margen + alerta de desfase
-        // Margen + alerta de desfase
-        // Margen + alerta de desfase
         foreach ($productos as $p) {
             $p->existencia_total = (float) ($existencias[$p->codprod] ?? 0);
             $s = $stats[$p->codprod] ?? null;
@@ -2259,25 +2278,10 @@ class SaprodController extends Controller
     }
 
     /* ============================================================
- * PRECIOS POR CLIENTE
- * ============================================================ */
+     * PRECIOS POR CLIENTE
+     * ============================================================ */
 
-    private function asegurarTablaPrecioCliente()
-    {
-        if (!\Schema::hasTable('saprod_precio_cliente')) {
-            \Schema::create('saprod_precio_cliente', function ($table) {
-                $table->id();
-                $table->string('codclie', 20)->index();
-                $table->string('codprod', 20)->index();
-                $table->integer('comercial')->index();
-                $table->decimal('precio', 15, 4)->default(0);
-                $table->string('observacion', 255)->nullable();
-                $table->unsignedBigInteger('usuario_id')->nullable();
-                $table->timestamps();
-                $table->unique(['codclie', 'codprod', 'comercial'], 'uq_precio_cliente');
-            });
-        }
-    }
+
 
     /** Buscador de clientes (para el modal) */
     public function preciosClienteBuscar(Request $request)
@@ -2318,8 +2322,6 @@ class SaprodController extends Controller
     /** Guarda (upsert) el precio especial de un producto para un cliente */
     public function preciosClienteGuardarPrecio(Request $request)
     {
-        $this->asegurarTablaPrecioCliente();
-
         $request->validate([
             'codclie' => 'required|string',
             'codprod' => 'required|string',
@@ -2368,8 +2370,6 @@ class SaprodController extends Controller
     /** Elimina el precio especial de un cliente para un producto */
     public function preciosClienteEliminarPrecio(Request $request)
     {
-        $this->asegurarTablaPrecioCliente();
-
         $request->validate([
             'codclie' => 'required|string',
             'codprod' => 'required|string',
@@ -2389,8 +2389,6 @@ class SaprodController extends Controller
     /** Búsqueda de productos en modo cliente: devuelve precios asignados y campos para editar */
     public function preciosClienteBuscarProductos(Request $request)
     {
-        $this->asegurarTablaPrecioCliente();
-
         $comercial = session('comercialid', 1);
         $q         = trim($request->get('q', ''));
         $codinst   = $request->get('codinst');
