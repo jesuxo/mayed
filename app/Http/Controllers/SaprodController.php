@@ -2294,7 +2294,7 @@ class SaprodController extends Controller
                     $sub->where(function ($w) use ($t) {
                         $w->where('codclie', 'like', "%{$t}%")
                             ->orWhere('descrip', 'like', "%{$t}%")
-                            ->orWhere('rif', 'like', "%{$t}%"); // ajusta si tu columna se llama distinto
+                            ->orWhere('id3', 'like', "%{$t}%"); // ajusta si tu columna se llama distinto
                     });
                 }
             });
