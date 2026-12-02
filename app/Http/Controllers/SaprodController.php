@@ -2393,7 +2393,6 @@ class SaprodController extends Controller
                     $item->delete();
             }
 
-        dd($prodsucursal);
 
         return response()->json([
             'ok'      => true,
