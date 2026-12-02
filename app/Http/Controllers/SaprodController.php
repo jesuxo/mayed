@@ -2387,11 +2387,13 @@ class SaprodController extends Controller
         );
 
         $prodsucursal = Saprodsucursal::with('producto')->where('codprod', $request->codprod)->get();
-        if($prodsucursal)
+        if(isset($prodsucursal))
             foreach ($prodsucursal as $item){
                 if($item->producto->comercial == $match)
                     $item->delete();
             }
+
+        dd($prodsucursal);
 
         return response()->json([
             'ok'      => true,
