@@ -1856,6 +1856,10 @@ class SaprodController extends Controller
             $otro->save();
         }
 
+        /*
+             $comercial    = Sacomercial::find($comercialid);
+             $match        = $comercial->match;
+        */
         $prodsucursal = Saprodsucursal::with('producto')->where('codprod', $producto->codprod)->get();
         if($prodsucursal)
             foreach ($prodsucursal as $item){
@@ -2106,6 +2110,16 @@ class SaprodController extends Controller
 
     public function preciosUpdate(Request $request)
     {
+
+        $comercialid = session('comercialid');
+        if(!$comercialid) {
+            session(['comercialid' => 1]);
+            $comercialid = 1;
+        }
+
+        $comercial    = Sacomercial::find($comercialid);
+        $match        = $comercial->match;
+
         $request->validate([
             'id'    => 'required|integer|exists:saprod,id',
             'campo' => 'required|in:descrip,marca,preciod,preciodpro,costod,costod2,costod3,activo',
@@ -2135,7 +2149,15 @@ class SaprodController extends Controller
         if (in_array($campo, ['descrip','marca'])) {
             Saprod::where('codprod', $producto->codprod)
                 ->where('id', '<>', $producto->id)
-                ->update([$campo => $valor]);
+                ->update([$campo => $valor]); //aqui
+
+            $prodsucursal = Saprodsucursal::with('producto')->where('codprod', $producto->codprod)->get();
+            if($prodsucursal)
+                foreach ($prodsucursal as $item){
+                    if($item->producto->comercial == $match)
+                        $item->delete();
+                }
+
         }
 
         // 🔥 Recalcular margen con semántica correcta
@@ -2322,6 +2344,13 @@ class SaprodController extends Controller
     /** Guarda (upsert) el precio especial de un producto para un cliente */
     public function preciosClienteGuardarPrecio(Request $request)
     {
+        $comercialid  = session('comercialid') ;
+        if(!$comercialid)
+            $comercialid  = 1;
+
+        $comercial    = Sacomercial::find($comercialid);
+        $match        = $comercial->match;
+
         $request->validate([
             'codclie' => 'required|string',
             'codprod' => 'required|string',
@@ -2359,6 +2388,13 @@ class SaprodController extends Controller
             ]
         );
 
+        $prodsucursal = Saprodsucursal::with('producto')->where('codprod', $request->codprod)->get();
+        if($prodsucursal)
+            foreach ($prodsucursal as $item){
+                if($item->producto->comercial == $match)
+                    $item->delete();
+            }
+
         return response()->json([
             'ok'      => true,
             'id'      => $registro->id,
@@ -2370,18 +2406,32 @@ class SaprodController extends Controller
     /** Elimina el precio especial de un cliente para un producto */
     public function preciosClienteEliminarPrecio(Request $request)
     {
+        $comercialid  = session('comercialid') ;
+        if(!$comercialid)
+            $comercialid  = 1;
+
+        $comercial    = Sacomercial::find($comercialid);
+        $match        = $comercial->match;
+
+
         $request->validate([
             'codclie' => 'required|string',
             'codprod' => 'required|string',
         ]);
 
-        $comercial = session('comercialid', 1);
 
         SaprodPrecioCliente::where([
             'codclie'   => $request->codclie,
             'codprod'   => $request->codprod,
-            'comercial' => $comercial,
+            'comercial' => $comercialid,
         ])->delete();
+
+        $prodsucursal = Saprodsucursal::with('producto')->where('codprod', $request->codprod)->get();
+        if($prodsucursal)
+            foreach ($prodsucursal as $item){
+                if($item->producto->comercial == $match)
+                    $item->delete();
+            }
 
         return response()->json(['ok' => true]);
     }
