@@ -2358,11 +2358,9 @@ class SaprodController extends Controller
             'observacion' => 'nullable|string|max:255',
         ]);
 
-        $comercial = session('comercialid', 1);
-
         // Verificar que el producto exista en este comercial
         $producto = Saprod::where('codprod', $request->codprod)
-            ->where('comercial', $comercial)
+            ->where('comercial', $comercialid)
             ->first();
 
         if (!$producto) {
@@ -2379,7 +2377,7 @@ class SaprodController extends Controller
             [
                 'codclie'   => $request->codclie,
                 'codprod'   => $request->codprod,
-                'comercial' => $comercial,
+                'comercial' => $comercialid,
             ],
             [
                 'precio'      => (float) $request->precio,
@@ -2413,12 +2411,10 @@ class SaprodController extends Controller
         $comercial    = Sacomercial::find($comercialid);
         $match        = $comercial->match;
 
-
         $request->validate([
             'codclie' => 'required|string',
             'codprod' => 'required|string',
         ]);
-
 
         SaprodPrecioCliente::where([
             'codclie'   => $request->codclie,
