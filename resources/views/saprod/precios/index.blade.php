@@ -18,6 +18,48 @@
         #tablaPrecios tbody tr:hover { background: #f8fafc; }
         #tablaPrecios .table-danger  { background: #f8d7da55 !important; }
         #tablaPrecios .table-warning { background: #fff3cd55 !important; }
+
+        body.modo-cliente #tablaPrecios .col-full {
+            display: none !important;
+        }
+        /* Resaltar la columna de precio cliente */
+        #tablaPrecios td.col-precio-cliente {
+            background-color: #fff8e1;   /* ámbar suave */
+        }
+        #tablaPrecios th.col-precio-cliente {
+            background-color: #ffe082;   /* ámbar más fuerte para el header */
+        }
+        body.modo-cliente #tablaPrecios td.col-precio-cliente:focus-within {
+            background-color: #fff3c4;
+        }
+
+        /* Columna Precio cliente resaltada */
+        #tablaPrecios td.col-precio-cliente {
+            background-color: #fff8e1;
+            border-left: 2px solid #ffd54f;
+            border-right: 2px solid #ffd54f;
+        }
+        #tablaPrecios th.col-precio-cliente {
+            background-color: #ffe082 !important;
+            border-left: 2px solid #ffb300;
+            border-right: 2px solid #ffb300;
+            color: #6d4c00;
+            font-weight: 600;
+        }
+        #tablaPrecios tr:hover td.col-precio-cliente {
+            background-color: #fff3c4;
+        }
+        #tablaPrecios td.col-precio-cliente .editable {
+            background-color: transparent;
+        }
+        #tablaPrecios td.col-precio-cliente .editable:hover {
+            background-color: #ffffffaa;
+        }
+        #tablaPrecios td.col-precio-cliente .editable:focus,
+        #tablaPrecios td.col-precio-cliente .editable.editando {
+            background-color: #fff;
+            box-shadow: 0 0 0 2px #ffb300 inset;
+        }
     </style>
 @endsection
 @section('content')
@@ -126,21 +168,25 @@
                         <tr>
                             <th style="width:110px;">Código</th>
                             <th style="min-width:260px;">Descripción</th>
-                            <th style="width:110px;">Marca</th>
-                            <th style="width:110px;" class="text-end" title="Costo actual (preciod)">Costo Act.</th>
+
+                            <th style="width:110px;" class="col-full">Marca</th>
+                            <th style="width:110px;" class="text-end col-full" title="Costo actual (preciod)">Costo Act.</th>
+
                             <th style="width:110px;" class="text-end" title="Costo promedio (preciodpro)">Costo Prom.</th>
                             <th style="width:110px;" class="text-end" title="Precio venta 1 (costod)">Precio 1</th>
                             <th style="width:110px;" class="text-end" title="Precio venta 2 (costod2)">Precio 2</th>
                             <th style="width:110px;" class="text-end" title="Precio venta 3 (costod3)">Precio 3</th>
-                            <th style="width:130px;" class="text-end d-none" id="thPrecioCliente" title="Precio especial para el cliente seleccionado">
+
+                            <th style="width:130px;" class="text-end d-none col-precio-cliente" id="thPrecioCliente" title="Precio especial para el cliente seleccionado">
                                 Precio cliente
                             </th>
-                            <th style="width:90px;"  class="text-end">Margen</th>
-                            <th style="width:80px;"  class="text-end">Exist.</th>
-                            <th style="width:110px;">Últ. venta</th>
-                            <th style="width:100px;" class="text-end">Comprad.</th>
-                            <th style="width:70px;"  class="text-center">Activo</th>
-                            <th style="width:90px;"></th>
+
+                            <th style="width:90px;"  class="text-end col-full">Margen</th>
+                            <th style="width:80px;"  class="text-end col-full">Exist.</th>
+                            <th style="width:110px;" class="col-full">Últ. venta</th>
+                            <th style="width:100px;" class="text-end col-full">Comprad.</th>
+                            <th style="width:70px;"  class="text-center col-full">Activo</th>
+                            <th style="width:90px;"  class="col-full"></th>
                         </tr>
                         </thead>
                         <tbody data-codclie="">
@@ -419,7 +465,7 @@
 
                     // 🔥 Columna Precio cliente (solo si hay cliente seleccionado)
                     const tdPrecioCliente = clienteSeleccionado ? `
-                        <td class="text-end">
+                        <td class="text-end col-precio-cliente">
                             <div contenteditable="true" class="editable text-end" data-campo="precio_cliente" data-id="${p.id}"
                                  data-codprod="${p.codprod}"
                                  data-original="${p.precio_cliente ?? ''}"
@@ -433,67 +479,67 @@
                     const COLSPAN = clienteSeleccionado ? 15 : 14;
 
                     return `
-            <tr data-id="${p.id}" class="${rowClass} ${rowClassActivo}">
-              <td><code>${esc(p.codprod)}</code></td>
-              <td>
-                <div contenteditable="true" class="editable" data-campo="descrip" data-id="${p.id}"
-                     data-original="${esc(p.descrip)}" title="Click para editar">${esc(p.descrip)}</div>
-              </td>
-              <td>
-                <div contenteditable="true" class="editable" data-campo="marca" data-id="${p.id}"
-                     data-original="${esc(p.marca)}" title="Click para editar">${esc(p.marca || '')}</div>
-              </td>
+                    <tr data-id="${p.id}" class="${rowClass} ${rowClassActivo}">
+                      <td><code>${esc(p.codprod)}</code></td>
+                      <td>
+                        <div contenteditable="true" class="editable" data-campo="descrip" data-id="${p.id}"
+                             data-original="${esc(p.descrip)}" title="Click para editar">${esc(p.descrip)}</div>
+                      </td>
+                      <td class="col-full">
+                        <div contenteditable="true" class="editable" data-campo="marca" data-id="${p.id}"
+                             data-original="${esc(p.marca)}" title="Click para editar">${esc(p.marca || '')}</div>
+                      </td>
 
-              {{-- Costo actual (preciod) --}}
-                    <td class="text-end">
-                      <div contenteditable="true" class="editable text-end" data-campo="preciod" data-id="${p.id}"
-                     data-original="${p.preciod}" data-tipo="number">${fmtMoney(p.preciod)}</div>
-              </td>
+                      {{-- Costo actual (preciod) --}}
+                                    <td class="text-end col-full">
+                                      <div contenteditable="true" class="editable text-end" data-campo="preciod" data-id="${p.id}"
+                             data-original="${p.preciod}" data-tipo="number">${fmtMoney(p.preciod)}</div>
+                      </td>
 
-              {{-- Costo promedio (preciodpro)  🔥 NUEVA CELDA --}}
-                    <td class="text-end">
-                      <div contenteditable="true" class="editable text-end" data-campo="preciodpro" data-id="${p.id}"
-                     data-original="${p.preciodpro}" data-tipo="number">${fmtMoney(p.preciodpro)}</div>
-              </td>
+                      {{-- Costo promedio (preciodpro) --}}
+                                    <td class="text-end">
+                                      <div contenteditable="true" class="editable text-end" data-campo="preciodpro" data-id="${p.id}"
+                             data-original="${p.preciodpro}" data-tipo="number">${fmtMoney(p.preciodpro)}</div>
+                      </td>
 
-              {{-- Precio venta 1 (costod) --}}
-                    <td class="text-end">
-                      <div contenteditable="true" class="editable text-end" data-campo="costod" data-id="${p.id}"
-                     data-original="${p.costod}" data-tipo="number">${fmtMoney(p.costod)}</div>
-              </td>
+                      {{-- Precio venta 1 (costod) --}}
+                                    <td class="text-end">
+                                      <div contenteditable="true" class="editable text-end" data-campo="costod" data-id="${p.id}"
+                             data-original="${p.costod}" data-tipo="number">${fmtMoney(p.costod)}</div>
+                      </td>
 
-              {{-- Precio venta 2 (costod2) --}}
-                    <td class="text-end">
-                      <div contenteditable="true" class="editable text-end" data-campo="costod2" data-id="${p.id}"
-                     data-original="${p.costod2}" data-tipo="number">${fmtMoney(p.costod2)}</div>
-              </td>
+                      {{-- Precio venta 2 (costod2) --}}
+                                    <td class="text-end">
+                                      <div contenteditable="true" class="editable text-end" data-campo="costod2" data-id="${p.id}"
+                             data-original="${p.costod2}" data-tipo="number">${fmtMoney(p.costod2)}</div>
+                      </td>
 
-              {{-- Precio venta 3 (costod3) --}}
-                    <td class="text-end">
-                      <div contenteditable="true" class="editable text-end" data-campo="costod3" data-id="${p.id}"
-                     data-original="${p.costod3}" data-tipo="number">${fmtMoney(p.costod3)}</div>
-              </td>
+                      {{-- Precio venta 3 (costod3) --}}
+                                    <td class="text-end">
+                                      <div contenteditable="true" class="editable text-end" data-campo="costod3" data-id="${p.id}"
+                             data-original="${p.costod3}" data-tipo="number">${fmtMoney(p.costod3)}</div>
+                      </td>
 
-               ${tdPrecioCliente}
+                      ${tdPrecioCliente}
 
-              <td class="text-end ${margenClass}" data-margen-id="${p.id}">${p.margen !== null ? p.margen + '%' : '—'}</td>
-              <td class="text-end">${fmtMoney(p.existencia_total)}</td>
-              <td>${p.ultima_venta ? fmtDate(p.ultima_venta) : '<span class="text-muted">Nunca</span>'}</td>
-              <td class="text-end">
-                <span class="badge bg-${p.compradores > 0 ? 'primary' : 'secondary'}">${p.compradores}</span>
-              </td>
-              <td class="text-center">
-                <div class="form-check form-switch d-inline-block">
-                  <input class="form-check-input chk-activo" type="checkbox" data-id="${p.id}" ${p.activo == 1 ? 'checked' : ''}>
-                </div>
-              </td>
-              <td class="text-end">
-                <button type="button" class="btn btn-sm btn-outline-primary btn-ver" data-id="${p.id}" title="Ver detalle">
-                  <i class="fas fa-eye"></i>
-                </button>
-              </td>
-            </tr>
-        `;
+                      <td class="text-end ${margenClass} col-full" data-margen-id="${p.id}">${p.margen !== null ? p.margen + '%' : '—'}</td>
+                      <td class="text-end col-full">${fmtMoney(p.existencia_total)}</td>
+                      <td class="col-full">${p.ultima_venta ? fmtDate(p.ultima_venta) : '<span class="text-muted">Nunca</span>'}</td>
+                      <td class="text-end col-full">
+                        <span class="badge bg-${p.compradores > 0 ? 'primary' : 'secondary'}">${p.compradores}</span>
+                      </td>
+                      <td class="text-center col-full">
+                        <div class="form-check form-switch d-inline-block">
+                          <input class="form-check-input chk-activo" type="checkbox" data-id="${p.id}" ${p.activo == 1 ? 'checked' : ''}>
+                        </div>
+                      </td>
+                      <td class="text-end col-full">
+                        <button type="button" class="btn btn-sm btn-outline-primary btn-ver" data-id="${p.id}" title="Ver detalle">
+                          <i class="fas fa-eye"></i>
+                        </button>
+                      </td>
+                    </tr>
+                `;
                 });
 
                 el.tablaBody.innerHTML = rows.join('');
@@ -539,8 +585,51 @@
                     cell.addEventListener('keydown', (e) => {
                         if (e.key === 'Enter') {
                             e.preventDefault();
+                            const campoActual = cell.dataset.campo;
+
+                            // Encontrar la siguiente fila (siguiente producto) en la misma columna
+                            const filaActual = cell.closest('tr');
+                            const filaSig = filaActual ? filaActual.nextElementSibling : null;
+
+                            // 1) Disparamos blur para guardar
                             cell.blur();
+
+                            // 2) Después de guardar (darle un tick al blur async) movemos el foco
+                            //    Usamos setTimeout para que el blur termine su ciclo de guardado.
+                            if (filaSig) {
+                                setTimeout(() => {
+                                    const siguienteCell = filaSig.querySelector(`.editable[data-campo="${campoActual}"]`);
+                                    if (siguienteCell) {
+                                        siguienteCell.focus();
+                                        // seleccionar todo para escribir encima
+                                        document.execCommand('selectAll', false, null);
+                                    }
+                                }, 50);
+                            }
+                            return;
                         }
+
+                        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            const campoActual = cell.dataset.campo;
+                            const filaActual  = cell.closest('tr');
+                            const filaDestino = e.key === 'ArrowDown'
+                                ? filaActual?.nextElementSibling
+                                : filaActual?.previousElementSibling;
+
+                            if (filaDestino) {
+                                const celdaDestino = filaDestino.querySelector(`.editable[data-campo="${campoActual}"]`);
+                                if (celdaDestino) {
+                                    cell.blur();  // guarda el actual
+                                    setTimeout(() => {
+                                        celdaDestino.focus();
+                                        document.execCommand('selectAll', false, null);
+                                    }, 50);
+                                }
+                            }
+                            return;
+                        }
+
                         if (e.key === 'Escape') {
                             // Restaurar visualmente el valor original
                             if (cell.dataset.campo === 'precio_cliente') {
@@ -990,6 +1079,7 @@
                 el.chipCliente.classList.add('d-inline-flex');
                 el.thPrecioCliente.classList.remove('d-none');
                 el.tablaBody.dataset.codclie = codclie;
+                document.body.classList.add('modo-cliente');   // 🔥 activa modo cliente
                 buscar();
             }
 
@@ -999,6 +1089,7 @@
                 el.chipCliente.classList.remove('d-inline-flex');
                 el.thPrecioCliente.classList.add('d-none');
                 el.tablaBody.dataset.codclie = '';
+                document.body.classList.remove('modo-cliente'); // 🔥 desactiva modo cliente
                 buscar();
             });
 
