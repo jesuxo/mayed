@@ -32,9 +32,21 @@
                     </h4>
                     <small class="text-muted">Busca, compara y ajusta precios de productos similares</small>
                 </div>
+
                 <div class="d-flex align-items-center gap-2">
                     <span class="badge bg-secondary" id="totalResultados">0 productos</span>
                     <span class="badge bg-info text-dark" id="contadorAlertas" title="Productos con margen fuera de rango o sin costo">0 alertas</span>
+
+                    {{-- 🔥 Cliente opcional --}}
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnElegirCliente">
+                        <i class="fas fa-user-tag"></i> Elegir cliente
+                    </button>
+                    <div id="chipCliente" class="d-none align-items-center gap-2">
+                        <span class="badge bg-primary" id="chipClienteNombre"></span>
+                        <button type="button" class="btn btn-sm btn-outline-danger" id="btnQuitarCliente" title="Quitar cliente">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -120,6 +132,9 @@
                             <th style="width:110px;" class="text-end" title="Precio venta 1 (costod)">Precio 1</th>
                             <th style="width:110px;" class="text-end" title="Precio venta 2 (costod2)">Precio 2</th>
                             <th style="width:110px;" class="text-end" title="Precio venta 3 (costod3)">Precio 3</th>
+                            <th style="width:130px;" class="text-end d-none" id="thPrecioCliente" title="Precio especial para el cliente seleccionado">
+                                Precio cliente
+                            </th>
                             <th style="width:90px;"  class="text-end">Margen</th>
                             <th style="width:80px;"  class="text-end">Exist.</th>
                             <th style="width:110px;">Últ. venta</th>
@@ -128,7 +143,7 @@
                             <th style="width:90px;"></th>
                         </tr>
                         </thead>
-                        <tbody>
+                        <tbody data-codclie="">
                         <tr>
                             <td colspan="14" class="text-center text-muted py-4">
                                 Escribe o ajusta filtros para comenzar la búsqueda…
@@ -188,6 +203,38 @@
             </div>
         </div>
     </div>
+
+    {{-- MODAL BUSCAR CLIENTE --}}
+    <div class="modal fade" id="modalBuscarCliente" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-light">
+                    <h5 class="modal-title"><i class="fas fa-user-tag"></i> Buscar cliente</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="input-group mb-3">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="text" id="qCliente" class="form-control" placeholder="Buscar por código, nombre o RIF...">
+                    </div>
+                    <div class="table-responsive" style="max-height:55vh; overflow:auto;">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light" style="position: sticky; top:0; z-index:2;">
+                            <tr>
+                                <th style="width:140px;">Código</th>
+                                <th>Nombre</th>
+                                <th style="width:80px;"></th>
+                            </tr>
+                            </thead>
+                            <tbody id="tbodyClientes">
+                            <tr><td colspan="3" class="text-center text-muted py-3">Escribe para buscar…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @section('scripts')
@@ -199,38 +246,51 @@
             // CONFIG
             // ============================================================
             const ROUTES = {
-                buscar:       "{{ route('saprod.precios.buscar') }}",
-                update:       "{{ route('saprod.precios.update') }}",
-                toggleActivo: "{{ route('saprod.precios.toggle-activo') }}",
-                base:         "{{ url('saprod/precios') }}",
+                buscar:             "{{ route('saprod.precios.buscar') }}",
+                update:             "{{ route('saprod.precios.update') }}",
+                toggleActivo:       "{{ route('saprod.precios.toggle-activo') }}",
+                base:               "{{ url('saprod/precios') }}",
+                clienteBuscar:      "{{ route('saprod.precios.cliente.buscar') }}",
+                clienteDetalle:     "{{ route('saprod.precios.cliente.detalle', ['codclie' => '__COD__']) }}",
+                clienteBuscarProd:  "{{ route('saprod.precios.cliente.buscar-productos') }}",
+                clienteGuardar:     "{{ route('saprod.precios.cliente.precio.guardar') }}",
+                clienteEliminar:    "{{ route('saprod.precios.cliente.precio.eliminar') }}",
             };
             const CSRF = "{{ csrf_token() }}";
 
             const el = {
-                q:            document.getElementById('q'),
-                codinst:      document.getElementById('codinst'),
-                marca:        document.getElementById('marca'),
-                activo:       document.getElementById('activo'),
-                orden:        document.getElementById('orden'),
-                limit:        document.getElementById('limit'),
-                filtroAlerta: document.getElementById('filtro_alerta'),
-                btnLimpiar:   document.getElementById('btnLimpiar'),
-                tablaBody:    document.querySelector('#tablaPrecios tbody'),
-                totalRes:     document.getElementById('totalResultados'),
-                alertas:      document.getElementById('contadorAlertas'),
-                modalEl:      document.getElementById('modalProducto'),
-                modalTitulo:  document.getElementById('modalTitulo'),
-                modalSub:     document.getElementById('modalSubtitulo'),
-                tabsContent:  document.getElementById('tabsProductoContent'),
-                toastEl:      document.getElementById('toastFeedback'),
-                toastMsg:     document.getElementById('toastFeedbackMsg'),
+                q:                     document.getElementById('q'),
+                codinst:               document.getElementById('codinst'),
+                marca:                 document.getElementById('marca'),
+                activo:                document.getElementById('activo'),
+                orden:                 document.getElementById('orden'),
+                limit:                 document.getElementById('limit'),
+                filtroAlerta:          document.getElementById('filtro_alerta'),
+                btnLimpiar:            document.getElementById('btnLimpiar'),
+                tablaBody:             document.querySelector('#tablaPrecios tbody'),
+                totalRes:              document.getElementById('totalResultados'),
+                alertas:               document.getElementById('contadorAlertas'),
+                modalEl:               document.getElementById('modalProducto'),
+                modalTitulo:           document.getElementById('modalTitulo'),
+                modalSub:              document.getElementById('modalSubtitulo'),
+                tabsContent:           document.getElementById('tabsProductoContent'),
+                toastEl:               document.getElementById('toastFeedback'),
+                toastMsg:              document.getElementById('toastFeedbackMsg'),
+                btnElegirCliente:      document.getElementById('btnElegirCliente'),
+                chipCliente:           document.getElementById('chipCliente'),
+                chipClienteNombre:     document.getElementById('chipClienteNombre'),
+                btnQuitarCliente:      document.getElementById('btnQuitarCliente'),
+                modalBuscarClienteEl:  document.getElementById('modalBuscarCliente'),
+                qCliente:              document.getElementById('qCliente'),
+                tbodyClientes:         document.getElementById('tbodyClientes'),
+                thPrecioCliente:       document.getElementById('thPrecioCliente'),
             };
 
             // Estado
             let modal              = null;
             let toast              = null;
             let productosCache     = {};   // id -> producto (mutable para edición)
-            let productosOriginales = [];  // array tal cual llegó del server (para filtros en cliente)
+            let productosOriginales= [];  // array tal cual llegó del server (para filtros en cliente)
             let ultimoProducto     = null;
             let tabActiva          = 'existencias';
             let debounceTimer      = null;
@@ -238,6 +298,9 @@
             let abortTab           = null;
             let ultimaBusquedaId   = 0;
             let guardando          = false;
+            let modalBuscarCliente = null;
+            let clienteSeleccionado= null; // { codclie, descrip }
+            let debounceCliente    = null;
 
             // ============================================================
             // UTILIDADES
@@ -275,8 +338,7 @@
                 const searchId = ++ultimaBusquedaId;
 
                 el.totalRes.textContent = 'Buscando…';
-                // 🔥 colspan=14 (antes 13)
-                el.tablaBody.innerHTML = '<tr><td colspan="14" class="text-center py-4"><span class="spinner-border spinner-border-sm"></span> Buscando…</td></tr>';
+                el.tablaBody.innerHTML = '<tr><td colspan="15" class="text-center py-4"><span class="spinner-border spinner-border-sm"></span> Buscando…</td></tr>';
 
                 const params = new URLSearchParams({
                     q:       el.q.value.trim(),
@@ -287,8 +349,16 @@
                     limit:   el.limit.value,
                 });
 
+                const url = clienteSeleccionado
+                    ? ROUTES.clienteBuscarProd + '?codclie=' + encodeURIComponent(clienteSeleccionado.codclie)
+                    : ROUTES.buscar;
+
+                if (clienteSeleccionado) {
+                    params.append('codclie', clienteSeleccionado.codclie);
+                }
+
                 try {
-                    const res = await fetch(ROUTES.buscar, {
+                    const res = await fetch(url, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/x-www-form-urlencoded',
@@ -307,7 +377,7 @@
                 } catch (e) {
                     if (e.name === 'AbortError') return;
                     console.error(e);
-                    el.tablaBody.innerHTML = '<tr><td colspan="14" class="text-center text-danger py-4">Error al buscar</td></tr>';
+                    el.tablaBody.innerHTML = '<tr><td colspan="15" class="text-center text-danger py-4">Error al buscar</td></tr>';
                     el.totalRes.textContent = 'Error';
                 }
             }
@@ -346,6 +416,21 @@
                         : p.alerta === 'margen_bajo' ? 'table-warning'
                             : '';
                     const rowClassActivo = p.activo == 0 ? 'opacity-50' : '';
+
+                    // 🔥 Columna Precio cliente (solo si hay cliente seleccionado)
+                    const tdPrecioCliente = clienteSeleccionado ? `
+                        <td class="text-end">
+                            <div contenteditable="true" class="editable text-end" data-campo="precio_cliente" data-id="${p.id}"
+                                 data-codprod="${p.codprod}"
+                                 data-original="${p.precio_cliente ?? ''}"
+                                 data-tipo="number"
+                                 title="${p.precio_cliente_fecha ? 'Actualizado: ' + p.precio_cliente_fecha : 'Click para asignar precio'}">
+                                ${p.precio_cliente !== null && p.precio_cliente !== undefined ? fmtMoney(p.precio_cliente) : '<span class="text-muted">—</span>'}
+                            </div>
+                        </td>
+                    ` : '';
+
+                    const COLSPAN = clienteSeleccionado ? 15 : 14;
 
                     return `
             <tr data-id="${p.id}" class="${rowClass} ${rowClassActivo}">
@@ -389,6 +474,8 @@
                      data-original="${p.costod3}" data-tipo="number">${fmtMoney(p.costod3)}</div>
               </td>
 
+               ${tdPrecioCliente}
+
               <td class="text-end ${margenClass}" data-margen-id="${p.id}">${p.margen !== null ? p.margen + '%' : '—'}</td>
               <td class="text-end">${fmtMoney(p.existencia_total)}</td>
               <td>${p.ultima_venta ? fmtDate(p.ultima_venta) : '<span class="text-muted">Nunca</span>'}</td>
@@ -419,35 +506,120 @@
             // ============================================================
             function bindEditables() {
                 el.tablaBody.querySelectorAll('.editable').forEach((cell) => {
-                    // Bloquear pegado de HTML
+
+                    // ------------------------------------------------------------
+                    // 1) Bloquear pegado de HTML (solo permitir texto plano)
+                    // ------------------------------------------------------------
                     cell.addEventListener('paste', (e) => {
                         e.preventDefault();
                         const text = (e.clipboardData || window.clipboardData).getData('text/plain');
                         document.execCommand('insertText', false, text);
                     });
 
+                    // ------------------------------------------------------------
+                    // 2) Al enfocar la celda
+                    //    - Si es numérica, mostramos el valor crudo (sin formateo)
+                    //    - Seleccionamos todo para que el usuario escriba encima
+                    //    - Marcamos visualmente la celda como "editando"
+                    // ------------------------------------------------------------
                     cell.addEventListener('focus', () => {
                         if (cell.dataset.tipo === 'number') {
-                            cell.textContent = cell.dataset.original;
+                            // El original puede venir vacío (precio_cliente sin asignar)
+                            cell.textContent = cell.dataset.original ?? '';
                         }
                         document.execCommand('selectAll', false, null);
                         cell.classList.add('editando');
                     });
 
+                    // ------------------------------------------------------------
+                    // 3) Teclado
+                    //    - Enter → confirma (blur)
+                    //    - Escape → descarta cambios y sale
+                    // ------------------------------------------------------------
                     cell.addEventListener('keydown', (e) => {
-                        if (e.key === 'Enter') { e.preventDefault(); cell.blur(); }
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            cell.blur();
+                        }
                         if (e.key === 'Escape') {
-                            cell.textContent = cell.dataset.tipo === 'number'
-                                ? fmtMoney(cell.dataset.original)
-                                : cell.dataset.original;
+                            // Restaurar visualmente el valor original
+                            if (cell.dataset.campo === 'precio_cliente') {
+                                const orig = cell.dataset.original;
+                                cell.innerHTML = (orig === '' || orig === 'null' || orig === undefined)
+                                    ? '<span class="text-muted">—</span>'
+                                    : fmtMoney(orig);
+                            } else if (cell.dataset.tipo === 'number') {
+                                cell.textContent = fmtMoney(cell.dataset.original);
+                            } else {
+                                cell.textContent = cell.dataset.original;
+                            }
                             cell.blur();
                         }
                     });
 
+                    // ------------------------------------------------------------
+                    // 4) Al salir de la celda (blur) → decidir qué hacer
+                    // ------------------------------------------------------------
                     cell.addEventListener('blur', async () => {
                         cell.classList.remove('editando');
                         if (guardando) return;
 
+                        // ============================================================
+                        // CASO ESPECIAL: precio_cliente
+                        // ============================================================
+                        if (cell.dataset.campo === 'precio_cliente') {
+                            // Sin cliente seleccionado no debería existir esta celda,
+                            // pero por seguridad abortamos.
+                            if (!clienteSeleccionado) {
+                                cell.innerHTML = '<span class="text-muted">—</span>';
+                                return;
+                            }
+
+                            // Valor crudo escrito por el usuario
+                            let nuevo = (cell.textContent || '').trim();
+
+                            // Limpieza: quitar espacios, cambiar coma decimal por punto
+                            nuevo = nuevo.replace(/\s/g, '').replace(',', '.');
+
+                            // Si el usuario dejó la celda vacía → eliminar el precio especial
+                            if (nuevo === '') {
+                                const original = String(cell.dataset.original ?? '');
+                                // Solo llamamos a eliminar si antes HABÍA un precio
+                                if (original !== '' && original !== 'null' && original !== 'undefined') {
+                                    await eliminarPrecioCliente(cell.dataset.codprod, cell);
+                                } else {
+                                    // No había precio antes y sigue vacío → no hacer nada
+                                    cell.innerHTML = '<span class="text-muted">—</span>';
+                                }
+                                return;
+                            }
+
+                            // Validar número
+                            if (isNaN(parseFloat(nuevo)) || parseFloat(nuevo) < 0) {
+                                // Valor inválido → restaurar visualmente
+                                const original = cell.dataset.original;
+                                cell.innerHTML = (original === '' || original === 'null')
+                                    ? '<span class="text-muted">—</span>'
+                                    : fmtMoney(original);
+                                showToast('Precio inválido', 'danger');
+                                return;
+                            }
+
+                            // Si el número no cambió respecto al original → no llamar al server
+                            const original = String(cell.dataset.original ?? '');
+                            if (original !== '' && parseFloat(original) === parseFloat(nuevo)) {
+                                cell.textContent = fmtMoney(original);
+                                return;
+                            }
+
+                            // Guardar en server
+                            await guardarPrecioCliente(cell.dataset.codprod, nuevo, cell);
+                            return;
+                        }
+
+                        // ============================================================
+                        // CASO NORMAL: campos de saprod
+                        // ============================================================
                         const original = String(cell.dataset.original ?? '');
                         let nuevo      = (cell.textContent || '').trim();
 
@@ -464,7 +636,6 @@
                         }
 
                         if (nuevo === original) {
-                            // No cambió: re-formatear si es número
                             if (cell.dataset.tipo === 'number') cell.textContent = fmtMoney(original);
                             return;
                         }
@@ -657,6 +828,65 @@
                 modal.show();
             }
 
+            async function guardarPrecioCliente(codprod, valor, cell) {
+                if (!clienteSeleccionado) return;
+
+                guardando = true;
+                if (cell) cell.style.pointerEvents = 'none';
+
+                try {
+                    const body = new URLSearchParams({
+                        codclie: clienteSeleccionado.codclie,
+                        codprod: codprod,
+                        precio:  valor,
+                    });
+                    const res = await fetch(ROUTES.clienteGuardar, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'X-CSRF-TOKEN': CSRF,
+                            'Accept': 'application/json',
+                        },
+                        body: body.toString(),
+                    });
+                    const data = await res.json();
+
+                    if (!res.ok || data.error) {
+                        showToast(data.error || 'Error al guardar precio', 'danger');
+                        if (cell) cell.innerHTML = '<span class="text-muted">—</span>';
+                        return;
+                    }
+
+                    // Actualizar cache local
+                    const id = Object.keys(productosCache).find(k => productosCache[k].codprod === codprod);
+                    if (id) {
+                        productosCache[id].precio_cliente = data.precio;
+                        productosCache[id].precio_cliente_id = data.id;
+                        productosCache[id].precio_cliente_fecha = data.updated;
+                        const enOriginal = productosOriginales.find(x => String(x.codprod) === String(codprod));
+                        if (enOriginal) {
+                            enOriginal.precio_cliente = data.precio;
+                            enOriginal.precio_cliente_id = data.id;
+                            enOriginal.precio_cliente_fecha = data.updated;
+                        }
+                    }
+
+                    if (cell) {
+                        cell.dataset.original = data.precio;
+                        cell.textContent = fmtMoney(data.precio);
+                        cell.title = 'Actualizado: ' + data.updated;
+                    }
+
+                    showToast('Precio del cliente guardado ✓', 'success');
+                } catch (e) {
+                    console.error(e);
+                    showToast('Error de red', 'danger');
+                } finally {
+                    guardando = false;
+                    if (cell) cell.style.pointerEvents = '';
+                }
+            }
+
             async function cargarTab(tab) {
                 if (!ultimoProducto) return;
                 if (abortTab) abortTab.abort();
@@ -690,6 +920,88 @@
             // ============================================================
             // EVENTOS DE FILTROS
             // ============================================================
+
+            // Abrir modal
+            el.btnElegirCliente.addEventListener('click', () => {
+                if (!modalBuscarCliente) modalBuscarCliente = new bootstrap.Modal(el.modalBuscarClienteEl);
+                el.qCliente.value = '';
+                el.tbodyClientes.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">Escribe para buscar…</td></tr>';
+                modalBuscarCliente.show();
+                setTimeout(() => el.qCliente.focus(), 300);
+            });
+
+// Buscar clientes
+            el.qCliente.addEventListener('input', () => {
+                clearTimeout(debounceCliente);
+                debounceCliente = setTimeout(buscarClientes, 300);
+            });
+
+            async function buscarClientes() {
+                const q = el.qCliente.value.trim();
+                el.tbodyClientes.innerHTML = '<tr><td colspan="3" class="text-center py-3"><span class="spinner-border spinner-border-sm"></span> Buscando…</td></tr>';
+
+                try {
+                    const res = await fetch(ROUTES.clienteBuscar, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'X-CSRF-TOKEN': CSRF,
+                            'Accept': 'application/json',
+                        },
+                        body: new URLSearchParams({ q }).toString(),
+                    });
+                    const data = await res.json();
+                    renderClientes(data.data || []);
+                } catch (e) {
+                    el.tbodyClientes.innerHTML = '<tr><td colspan="3" class="text-center text-danger py-3">Error al buscar</td></tr>';
+                }
+            }
+
+            function renderClientes(clientes) {
+                if (!clientes.length) {
+                    el.tbodyClientes.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">Sin resultados</td></tr>';
+                    return;
+                }
+                el.tbodyClientes.innerHTML = clientes.map(c => `
+        <tr>
+            <td><code>${esc(c.codclie)}</code></td>
+            <td>${esc(c.descrip)}</td>
+            <td class="text-end">
+                <button type="button" class="btn btn-sm btn-primary btn-pick-cliente"
+                        data-codclie="${esc(c.codclie)}" data-descrip="${esc(c.descrip)}">
+                    <i class="fas fa-check"></i> Elegir
+                </button>
+            </td>
+        </tr>
+    `).join('');
+
+                el.tbodyClientes.querySelectorAll('.btn-pick-cliente').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        seleccionarCliente(btn.dataset.codclie, btn.dataset.descrip);
+                        modalBuscarCliente.hide();
+                    });
+                });
+            }
+
+            function seleccionarCliente(codclie, descrip) {
+                clienteSeleccionado = { codclie, descrip };
+                el.chipClienteNombre.textContent = descrip + ' (' + codclie + ')';
+                el.chipCliente.classList.remove('d-none');
+                el.chipCliente.classList.add('d-inline-flex');
+                el.thPrecioCliente.classList.remove('d-none');
+                el.tablaBody.dataset.codclie = codclie;
+                buscar();
+            }
+
+            el.btnQuitarCliente.addEventListener('click', () => {
+                clienteSeleccionado = null;
+                el.chipCliente.classList.add('d-none');
+                el.chipCliente.classList.remove('d-inline-flex');
+                el.thPrecioCliente.classList.add('d-none');
+                el.tablaBody.dataset.codclie = '';
+                buscar();
+            });
+
             el.q.addEventListener('input', () => debounce(buscar, 300));
 
             [el.codinst, el.marca, el.activo, el.orden, el.limit].forEach((s) => {

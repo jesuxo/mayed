@@ -21,11 +21,13 @@ use App\Exports\PlantillaProductosExport;
 use App\Exports\SaprodExport;
 use App\Imports\ProductosImport;
 use App\Imports\SaprodUpdate;
+use App\Models\Saclie;
 use App\Models\Sacomercial;
 use App\Models\Saexis;
 use App\Models\Sainsta;
 use App\Models\Saitemfac;
 use App\Models\Saprod;
+use App\Models\SaprodPrecioCliente;
 use App\Models\Saprodsucursal;
 use App\Models\Saserv;
 use App\Models\Sasucursal;
@@ -2254,5 +2256,198 @@ class SaprodController extends Controller
             'base' => $p->only(['id','codprod','descrip','marca','preciod','preciodpro','costod']),
             'similares' => $similares,
         ]);
+    }
+
+    /* ============================================================
+ * PRECIOS POR CLIENTE
+ * ============================================================ */
+
+    private function asegurarTablaPrecioCliente()
+    {
+        if (!\Schema::hasTable('saprod_precio_cliente')) {
+            \Schema::create('saprod_precio_cliente', function ($table) {
+                $table->id();
+                $table->string('codclie', 20)->index();
+                $table->string('codprod', 20)->index();
+                $table->integer('comercial')->index();
+                $table->decimal('precio', 15, 4)->default(0);
+                $table->string('observacion', 255)->nullable();
+                $table->unsignedBigInteger('usuario_id')->nullable();
+                $table->timestamps();
+                $table->unique(['codclie', 'codprod', 'comercial'], 'uq_precio_cliente');
+            });
+        }
+    }
+
+    /** Buscador de clientes (para el modal) */
+    public function preciosClienteBuscar(Request $request)
+    {
+        $q = trim($request->get('q', ''));
+        $comercial = session('comercialid', 1);
+
+        $query = Saclie::query();
+
+        if ($q !== '') {
+            $tokens = preg_split('/\s+/', str_replace(["'", '"', '*'], '', $q));
+            $query->where(function ($sub) use ($tokens) {
+                foreach ($tokens as $t) {
+                    $sub->where(function ($w) use ($t) {
+                        $w->where('codclie', 'like', "%{$t}%")
+                            ->orWhere('descrip', 'like', "%{$t}%")
+                            ->orWhere('rif', 'like', "%{$t}%"); // ajusta si tu columna se llama distinto
+                    });
+                }
+            });
+        }
+
+        $clientes = $query->orderBy('descrip')->limit(30)->get(['codclie', 'descrip']);
+
+        return response()->json(['data' => $clientes]);
+    }
+
+    /** Detalle de un cliente (para mostrar en el header) */
+    public function preciosClienteDetalle($codclie)
+    {
+        $cliente = Saclie::where('codclie', $codclie)->first(['codclie', 'descrip']);
+        if (!$cliente) {
+            return response()->json(['error' => 'Cliente no encontrado'], 404);
+        }
+        return response()->json(['data' => $cliente]);
+    }
+
+    /** Guarda (upsert) el precio especial de un producto para un cliente */
+    public function preciosClienteGuardarPrecio(Request $request)
+    {
+        $this->asegurarTablaPrecioCliente();
+
+        $request->validate([
+            'codclie' => 'required|string',
+            'codprod' => 'required|string',
+            'precio'  => 'required|numeric|min:0',
+            'observacion' => 'nullable|string|max:255',
+        ]);
+
+        $comercial = session('comercialid', 1);
+
+        // Verificar que el producto exista en este comercial
+        $producto = Saprod::where('codprod', $request->codprod)
+            ->where('comercial', $comercial)
+            ->first();
+
+        if (!$producto) {
+            return response()->json(['error' => 'Producto no encontrado en este comercial'], 404);
+        }
+
+        // Verificar que el cliente exista
+        $cliente = Saclie::where('codclie', $request->codclie)->first();
+        if (!$cliente) {
+            return response()->json(['error' => 'Cliente no encontrado'], 404);
+        }
+
+        $registro = SaprodPrecioCliente::updateOrCreate(
+            [
+                'codclie'   => $request->codclie,
+                'codprod'   => $request->codprod,
+                'comercial' => $comercial,
+            ],
+            [
+                'precio'      => (float) $request->precio,
+                'observacion' => $request->observacion,
+                'usuario_id'  => auth()->id(),
+            ]
+        );
+
+        return response()->json([
+            'ok'      => true,
+            'id'      => $registro->id,
+            'precio'  => (float) $registro->precio,
+            'updated' => $registro->updated_at->format('d/m/Y H:i'),
+        ]);
+    }
+
+    /** Elimina el precio especial de un cliente para un producto */
+    public function preciosClienteEliminarPrecio(Request $request)
+    {
+        $this->asegurarTablaPrecioCliente();
+
+        $request->validate([
+            'codclie' => 'required|string',
+            'codprod' => 'required|string',
+        ]);
+
+        $comercial = session('comercialid', 1);
+
+        SaprodPrecioCliente::where([
+            'codclie'   => $request->codclie,
+            'codprod'   => $request->codprod,
+            'comercial' => $comercial,
+        ])->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Búsqueda de productos en modo cliente: devuelve precios asignados y campos para editar */
+    public function preciosClienteBuscarProductos(Request $request)
+    {
+        $this->asegurarTablaPrecioCliente();
+
+        $comercial = session('comercialid', 1);
+        $q         = trim($request->get('q', ''));
+        $codinst   = $request->get('codinst');
+        $marca     = $request->get('marca');
+        $activo    = $request->get('activo');
+        $orden     = $request->get('orden', 'updated_at');
+        $limit     = (int) $request->get('limit', 50);
+        $codclie   = $request->get('codclie');
+
+        $query = Saprod::where('comercial', $comercial)
+            ->with(['instancia:id,codinst,descrip,codalte']);
+
+        if ($q !== '') {
+            $tokens = preg_split('/\s+/', str_replace(["'", '"', '*'], '', $q));
+            $query->where(function ($sub) use ($tokens) {
+                foreach ($tokens as $t) {
+                    $sub->where(function ($w) use ($t) {
+                        $w->where('codprod', 'like', "%{$t}%")
+                            ->orWhere('descrip', 'like', "%{$t}%")
+                            ->orWhere('descrip2', 'like', "%{$t}%")
+                            ->orWhere('descrip3', 'like', "%{$t}%")
+                            ->orWhere('refere', 'like', "%{$t}%")
+                            ->orWhere('marca', 'like', "%{$t}%");
+                    });
+                }
+            });
+        }
+
+        if ($codinst) $query->where('codinst', $codinst);
+        if ($marca)   $query->where('marca', $marca);
+        if ($activo !== null && $activo !== '') $query->where('activo', $activo);
+
+        $allowed = ['updated_at','preciod','preciodpro','costod','descrip','codprod'];
+        if (!in_array($orden, $allowed)) $orden = 'updated_at';
+
+        $productos = $query->orderBy($orden, 'desc')->limit($limit)->get();
+
+        // Precios ya asignados al cliente
+        $preciosCliente = [];
+        if ($codclie) {
+            $preciosCliente = SaprodPrecioCliente::where('codclie', $codclie)
+                ->where('comercial', $comercial)
+                ->whereIn('codprod', $productos->pluck('codprod'))
+                ->get()
+                ->keyBy('codprod');
+        }
+
+        foreach ($productos as $p) {
+            $reg = $preciosCliente[$p->codprod] ?? null;
+            $p->precio_cliente       = $reg ? (float) $reg->precio : null;
+            $p->precio_cliente_obs   = $reg->observacion ?? null;
+            $p->precio_cliente_id    = $reg->id ?? null;
+            $p->precio_cliente_fecha = $reg && $reg->updated_at
+                ? $reg->updated_at->format('d/m/Y H:i')
+                : null;
+        }
+
+        return response()->json(['data' => $productos, 'total' => $productos->count()]);
     }
 }

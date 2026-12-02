@@ -361,6 +361,17 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/{codprod}/existencias', [SaprodController::class, 'preciosExistencias'])->name('existencias');
         Route::get('/{codprod}/ventas', [SaprodController::class, 'preciosVentas'])->name('ventas');
         Route::get('/{codprod}/compradores', [SaprodController::class, 'preciosCompradores'])->name('compradores');
+
+        // Cliente
+        Route::post('/cliente/buscar',     [SaprodController::class, 'preciosClienteBuscar'])->name('cliente.buscar');
+        Route::get('/cliente/{codclie}',   [SaprodController::class, 'preciosClienteDetalle'])->name('cliente.detalle');
+
+// Precios por cliente
+        Route::post('/cliente/precio',     [SaprodController::class, 'preciosClienteGuardarPrecio'])->name('cliente.precio.guardar');
+        Route::delete('/cliente/precio',   [SaprodController::class, 'preciosClienteEliminarPrecio'])->name('cliente.precio.eliminar');
+
+// Búsqueda de productos en modo cliente (devuelve precios ya asignados)
+        Route::post('/cliente/buscar-productos', [SaprodController::class, 'preciosClienteBuscarProductos'])->name('cliente.buscar-productos');
     });
 
     Route::prefix('productos-imagenes')->name('productos.imagenes.')->group(function () {
