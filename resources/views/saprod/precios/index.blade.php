@@ -69,7 +69,7 @@
             <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div>
                     <h4 class="mb-0">
-                        <i class="fas fa-tags text-primary"></i>
+                        <i class="bi bi-tags  text-primary"></i>
                         Análisis y Ajuste de Precios
                     </h4>
                     <small class="text-muted">Busca, compara y ajusta precios de productos similares</small>
@@ -81,12 +81,12 @@
 
                     {{-- 🔥 Cliente opcional --}}
                     <button type="button" class="btn btn-sm btn-outline-secondary" id="btnElegirCliente">
-                        <i class="fas fa-user-tag"></i> Elegir cliente
+                        <i class="bi bi-people"></i> Elegir cliente
                     </button>
                     <div id="chipCliente" class="d-none align-items-center gap-2">
                         <span class="badge bg-primary" id="chipClienteNombre"></span>
                         <button type="button" class="btn btn-sm btn-outline-danger" id="btnQuitarCliente" title="Quitar cliente">
-                            <i class="fas fa-times"></i>
+                            <i class="bi bi-x"></i>
                         </button>
                     </div>
                 </div>
@@ -98,11 +98,11 @@
                 <div class="row g-2 mb-3">
                     <div class="col-md-4">
                         <div class="input-group">
-                            <span class="input-group-text"><i class="fas fa-search"></i></span>
+                            <span class="input-group-text"><i class="bi bi-search "></i></span>
                             <input id="q" type="text" class="form-control"
                                    placeholder="Buscar codprod, descrip, refere, marca, descrip2, descrip3...">
                             <button class="btn btn-outline-secondary" type="button" id="btnLimpiar" title="Limpiar">
-                                <i class="fas fa-times"></i>
+                                <i class="bi bi-search me-2"></i>
                             </button>
                         </div>
                     </div>
@@ -218,17 +218,17 @@
                     <ul class="nav nav-tabs" id="tabsProducto" role="tablist">
                         <li class="nav-item" role="presentation">
                             <button class="nav-link active" data-tab="existencias" type="button">
-                                <i class="fas fa-warehouse"></i> Existencias
+                                <i class="  ri-stack-line me-2"></i> Existencias
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link" data-tab="ventas" type="button">
-                                <i class="fas fa-receipt"></i> Últimas ventas
+                                <i class="bi bi-receipt me-2"></i> Últimas ventas
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link" data-tab="compradores" type="button">
-                                <i class="fas fa-users"></i> Compradores
+                                <i class="bi bi-people"></i> Compradores
                             </button>
                         </li>
                     </ul>
@@ -255,12 +255,12 @@
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header bg-light">
-                    <h5 class="modal-title"><i class="fas fa-user-tag"></i> Buscar cliente</h5>
+                    <h5 class="modal-title"><i class="bi bi-people"></i> Buscar cliente</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="input-group mb-3">
-                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <span class="input-group-text"><i class="bi bi-search me-2"></i></span>
                         <input type="text" id="qCliente" class="form-control" placeholder="Buscar por código, nombre o RIF...">
                     </div>
                     <div class="table-responsive" style="max-height:55vh; overflow:auto;">
@@ -535,7 +535,7 @@
                       </td>
                       <td class="text-end col-full">
                         <button type="button" class="btn btn-sm btn-outline-primary btn-ver" data-id="${p.id}" title="Ver detalle">
-                          <i class="fas fa-eye"></i>
+                          <i class="bi bi-eye"></i>
                         </button>
                       </td>
                     </tr>
@@ -1058,7 +1058,7 @@
             <td class="text-end">
                 <button type="button" class="btn btn-sm btn-primary btn-pick-cliente"
                         data-codclie="${esc(c.codclie)}" data-descrip="${esc(c.descrip)}">
-                    <i class="fas fa-check"></i> Elegir
+                    <i class="bi bi-check-lg "></i> Elegir
                 </button>
             </td>
         </tr>
