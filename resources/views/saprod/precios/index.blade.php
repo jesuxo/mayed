@@ -129,12 +129,12 @@
                     <div class="input-group input-group-sm" style="width:170px;" title="Tasa oficial BCV">
                         <span class="input-group-text">BCV</span>
                         <input type="number" step="0.01" min="0" id="tasaBcv" class="form-control"
-                               placeholder="0.00" value="">
+                               placeholder="0.00" value="0">
                     </div>
                     <div class="input-group input-group-sm" style="width:170px;" title="Tasa alta local">
-                        <span class="input-group-text">Alta</span>
+                        <span class="input-group-text">Empresa</span>
                         <input type="number" step="0.01" min="0" id="tasaAlta" class="form-control"
-                               placeholder="0.00" value="">
+                               placeholder="0.00" value="0">
                     </div>
 
                     <span class="badge bg-secondary" id="totalResultados">0 productos</span>
