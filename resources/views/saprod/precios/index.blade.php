@@ -637,19 +637,19 @@
                       </td>
 
                       {{-- Costo promedio (preciodpro) --}}
-                                    <td class="text-end">
+                                    <td class="text-end col-full">
                                       <div contenteditable="true" class="editable text-end" data-campo="preciodpro" data-id="${p.id}"
                              data-original="${p.preciodpro}" data-tipo="number">${fmtMoney(p.preciodpro)}</div>
                       </td>
 
                       {{-- Precio venta 1 (costod) --}}
-                                    <td class="text-end">
+                                    <td class="text-end col-full">
                                       <div contenteditable="true" class="editable text-end" data-campo="costod" data-id="${p.id}"
                              data-original="${p.costod}" data-tipo="number">${fmtMoney(p.costod)}</div>
                       </td>
 
                       {{-- Precio venta 2 (costod2) --}}
-                                    <td class="text-end">
+                                    <td class="text-end col-full">
                                       <div contenteditable="true" class="editable text-end" data-campo="costod2" data-id="${p.id}"
                              data-original="${p.costod2}" data-tipo="number">${fmtMoney(p.costod2)}</div>
                       </td>
