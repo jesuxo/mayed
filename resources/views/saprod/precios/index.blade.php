@@ -360,6 +360,12 @@
         (function () {
             'use strict';
 
+            let tasas = {
+                bcv:  parseFloat(localStorage.getItem('precios_tasa_bcv'))  || 0,
+                alta: parseFloat(localStorage.getItem('precios_tasa_alta')) || 0,
+            };
+
+
             // ============================================================
             // CONFIG
             // ============================================================
@@ -427,10 +433,7 @@
             let clienteSeleccionado= null; // { codclie, descrip }
             let debounceCliente    = null;
 
-            let tasas = {
-                bcv: parseFloat(localStorage.getItem('precios_tasa_bcv')) || 0,
-                alta: parseFloat(localStorage.getItem('precios_tasa_alta')) || 0,
-            };
+
 
             // ============================================================
             // UTILIDADES
