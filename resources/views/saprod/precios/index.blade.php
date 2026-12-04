@@ -360,11 +360,6 @@
         (function () {
             'use strict';
 
-            let tasas = {
-                bcv:  parseFloat(localStorage.getItem('precios_tasa_bcv'))  || 0,
-                alta: parseFloat(localStorage.getItem('precios_tasa_alta')) || 0,
-            };
-
 
             // ============================================================
             // CONFIG
@@ -412,6 +407,12 @@
                 tbodyClientes:         document.getElementById('tbodyClientes'),
                 thPrecioCliente:       document.getElementById('thPrecioCliente'),
             };
+
+            let tasas = {
+                bcv:  parseFloat(localStorage.getItem('precios_tasa_bcv'))  || 0,
+                alta: parseFloat(localStorage.getItem('precios_tasa_alta')) || 0,
+            };
+
 
             // Inicializar inputs con lo guardado
             if (el.tasaBcv)  el.tasaBcv.value  = tasas.bcv  > 0 ? tasas.bcv  : '';
