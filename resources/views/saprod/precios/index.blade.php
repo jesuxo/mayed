@@ -466,8 +466,8 @@
              *   precio3 * (1 + porcentaje/100) * (1 / ((tasa_alta - tasa_bcv) / 100))
              *
              * Equivalente a:
-             *   precio3 * (1 + porcentaje/100) * (100 / (tasa_alta - tasa_bcv))
-             *
+             *            precio3 * (1 + porcentaje/100) * (100 / (tasa_alta - tasa_bcv))
+             *  calculo = precio3 * porcentaje de incremento *(1/ ((tasa alta-tasa baja)/100))
              * Si falta algún dato (tasas en 0, diferencia 0, precio3 en 0, sin porcentaje)
              * se devuelve null y en la tabla se muestra "—".
              */
@@ -480,7 +480,7 @@
 
                 const factorIncremento = 1 + ((porcentaje || 0) / 100);
                 const factorTasas      = 1 / (dif / 100); // = 100 / dif
-
+                console.log(tasaBcv, tasaAlta, porcentaje, precio3, dif, factorIncremento, factorTasas);
                 return precio3 * factorIncremento * factorTasas;
             }
 
