@@ -2473,6 +2473,15 @@ class SaprodController extends Controller
 
         $productos = $query->orderBy($orden, 'desc')->limit($limit)->get();
 
+        // 🔥 NUEVO: traer porcIncrementa del cliente seleccionado
+        $porcIncrementa = 0;
+        if ($codclie) {
+            $cliente = Saclie::where('codclie', $codclie)->first(['porcIncrementa']);
+            if ($cliente) {
+                $porcIncrementa = (float) ($cliente->porcIncrementa ?? 0);
+            }
+        }
+
         // Precios ya asignados al cliente
         $preciosCliente = [];
         if ($codclie) {
@@ -2491,8 +2500,14 @@ class SaprodController extends Controller
             $p->precio_cliente_fecha = $reg && $reg->updated_at
                 ? $reg->updated_at->format('d/m/Y H:i')
                 : null;
+
+            $p->porc_incrementa = $porcIncrementa; // 🔥 nuevo campo
         }
 
-        return response()->json(['data' => $productos, 'total' => $productos->count()]);
+        return response()->json([
+            'data'              => $productos,
+            'total'             => $productos->count(),
+            'porc_incrementa'   => $porcIncrementa, // también en la raíz por comodidad
+        ]);
     }
 }

@@ -60,6 +60,54 @@
             background-color: #fff;
             box-shadow: 0 0 0 2px #ffb300 inset;
         }
+
+        body.modo-cliente #tablaPrecios .col-full {
+            display: none !important;
+        }
+        #tablaPrecios th.col-precio-cliente,
+        #tablaPrecios td.col-precio-cliente {
+            background-color: #fff8e1;
+            border-left: 2px solid #ffd54f;
+            border-right: 2px solid #ffd54f;
+        }
+        #tablaPrecios th.col-precio-cliente {
+            background-color: #ffe082 !important;
+            border-left: 2px solid #ffb300;
+            border-right: 2px solid #ffb300;
+            color: #6d4c00;
+            font-weight: 600;
+        }
+        #tablaPrecios tr:hover td.col-precio-cliente {
+            background-color: #fff3c4;
+        }
+        #tablaPrecios td.col-precio-cliente .editable {
+            background-color: transparent;
+        }
+        #tablaPrecios td.col-precio-cliente .editable:focus,
+        #tablaPrecios td.col-precio-cliente .editable.editando {
+            background-color: #fff;
+            box-shadow: 0 0 0 2px #ffb300 inset;
+        }
+
+        /* Columna precio calculado */
+        #tablaPrecios th.col-precio-calc,
+        #tablaPrecios td.col-precio-calc {
+            background-color: #e8f5e9;
+            border-left: 1px solid #a5d6a7;
+            border-right: 1px solid #a5d6a7;
+            color: #1b5e20;
+            font-weight: 600;
+        }
+        #tablaPrecios th.col-precio-calc {
+            background-color: #c8e6c9 !important;
+            color: #1b5e20;
+        }
+
+        /* Alertas cuando faltan tasas */
+        .tasa-faltante {
+            background-color: #fff3cd !important;
+            border-color: #ffc107 !important;
+        }
     </style>
 @endsection
 @section('content')
@@ -75,18 +123,31 @@
                     <small class="text-muted">Busca, compara y ajusta precios de productos similares</small>
                 </div>
 
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+
+                    {{-- 🔥 Tasas --}}
+                    <div class="input-group input-group-sm" style="width:170px;" title="Tasa oficial BCV">
+                        <span class="input-group-text">BCV</span>
+                        <input type="number" step="0.01" min="0" id="tasaBcv" class="form-control"
+                               placeholder="0.00" value="">
+                    </div>
+                    <div class="input-group input-group-sm" style="width:170px;" title="Tasa alta local">
+                        <span class="input-group-text">Alta</span>
+                        <input type="number" step="0.01" min="0" id="tasaAlta" class="form-control"
+                               placeholder="0.00" value="">
+                    </div>
+
                     <span class="badge bg-secondary" id="totalResultados">0 productos</span>
                     <span class="badge bg-info text-dark" id="contadorAlertas" title="Productos con margen fuera de rango o sin costo">0 alertas</span>
 
-                    {{-- 🔥 Cliente opcional --}}
+                    {{-- Cliente opcional --}}
                     <button type="button" class="btn btn-sm btn-outline-secondary" id="btnElegirCliente">
-                        <i class="bi bi-people"></i> Elegir cliente
+                        <i class="fas fa-user-tag"></i> Elegir cliente
                     </button>
                     <div id="chipCliente" class="d-none align-items-center gap-2">
                         <span class="badge bg-primary" id="chipClienteNombre"></span>
                         <button type="button" class="btn btn-sm btn-outline-danger" id="btnQuitarCliente" title="Quitar cliente">
-                            <i class="bi bi-x"></i>
+                            <i class="fas fa-times"></i>
                         </button>
                     </div>
                 </div>
@@ -169,18 +230,29 @@
                             <th style="width:110px;">Código</th>
                             <th style="min-width:260px;">Descripción</th>
 
+                            {{-- Solo en modo NO cliente --}}
                             <th style="width:110px;" class="col-full">Marca</th>
                             <th style="width:110px;" class="text-end col-full" title="Costo actual (preciod)">Costo Act.</th>
+                            <th style="width:110px;" class="text-end col-full" title="Costo promedio (preciodpro)">Costo Prom.</th>
+                            <th style="width:110px;" class="text-end col-full" title="Precio venta 1 (costod)">Precio 1</th>
+                            <th style="width:110px;" class="text-end col-full" title="Precio venta 2 (costod2)">Precio 2</th>
 
-                            <th style="width:110px;" class="text-end" title="Costo promedio (preciodpro)">Costo Prom.</th>
-                            <th style="width:110px;" class="text-end" title="Precio venta 1 (costod)">Precio 1</th>
-                            <th style="width:110px;" class="text-end" title="Precio venta 2 (costod2)">Precio 2</th>
+                            {{-- Siempre visible (modo cliente también) --}}
                             <th style="width:110px;" class="text-end" title="Precio venta 3 (costod3)">Precio 3</th>
 
-                            <th style="width:130px;" class="text-end d-none col-precio-cliente" id="thPrecioCliente" title="Precio especial para el cliente seleccionado">
+                            {{-- 🔥 NUEVA: precio calculado, solo modo cliente --}}
+                            <th style="width:140px;" class="text-end d-none col-precio-calc" id="thPrecioCalc"
+                                title="Precio 3 × (1 + % incremento cliente) × (1 / ((tasa alta − tasa bcv) / 100))">
+                                Precio Calc.
+                            </th>
+
+                            {{-- Precio cliente (editable) --}}
+                            <th style="width:130px;" class="text-end d-none col-precio-cliente" id="thPrecioCliente"
+                                title="Precio especial para el cliente seleccionado">
                                 Precio cliente
                             </th>
 
+                            {{-- Solo en modo NO cliente --}}
                             <th style="width:90px;"  class="text-end col-full">Margen</th>
                             <th style="width:80px;"  class="text-end col-full">Exist.</th>
                             <th style="width:110px;" class="col-full">Últ. venta</th>
@@ -191,7 +263,7 @@
                         </thead>
                         <tbody data-codclie="">
                         <tr>
-                            <td colspan="14" class="text-center text-muted py-4">
+                            <td colspan="15" class="text-center text-muted py-4">
                                 Escribe o ajusta filtros para comenzar la búsqueda…
                             </td>
                         </tr>
@@ -305,6 +377,9 @@
             const CSRF = "{{ csrf_token() }}";
 
             const el = {
+                tasaBcv:               document.getElementById('tasaBcv'),
+                tasaAlta:              document.getElementById('tasaAlta'),
+                thPrecioCalc:          document.getElementById('thPrecioCalc'),
                 q:                     document.getElementById('q'),
                 codinst:               document.getElementById('codinst'),
                 marca:                 document.getElementById('marca'),
@@ -332,6 +407,10 @@
                 thPrecioCliente:       document.getElementById('thPrecioCliente'),
             };
 
+            // Inicializar inputs con lo guardado
+            if (el.tasaBcv)  el.tasaBcv.value  = tasas.bcv  > 0 ? tasas.bcv  : '';
+            if (el.tasaAlta) el.tasaAlta.value = tasas.alta > 0 ? tasas.alta : '';
+
             // Estado
             let modal              = null;
             let toast              = null;
@@ -347,6 +426,11 @@
             let modalBuscarCliente = null;
             let clienteSeleccionado= null; // { codclie, descrip }
             let debounceCliente    = null;
+
+            let tasas = {
+                bcv: parseFloat(localStorage.getItem('precios_tasa_bcv')) || 0,
+                alta: parseFloat(localStorage.getItem('precios_tasa_alta')) || 0,
+            };
 
             // ============================================================
             // UTILIDADES
@@ -371,6 +455,37 @@
                 el.toastEl.classList.add('text-bg-' + type);
                 el.toastMsg.textContent = msg;
                 toast.show();
+            }
+
+            /**
+             * Fórmula del usuario:
+             *   precio3 * (1 + porcentaje/100) * (1 / ((tasa_alta - tasa_bcv) / 100))
+             *
+             * Equivalente a:
+             *   precio3 * (1 + porcentaje/100) * (100 / (tasa_alta - tasa_bcv))
+             *
+             * Si falta algún dato (tasas en 0, diferencia 0, precio3 en 0, sin porcentaje)
+             * se devuelve null y en la tabla se muestra "—".
+             */
+            function calcularPrecioSugerido(precio3, porcentaje, tasaBcv, tasaAlta) {
+                if (!precio3 || precio3 <= 0) return null;
+                if (!tasaBcv || !tasaAlta)   return null;
+
+                const dif = tasaAlta - tasaBcv;
+                if (dif <= 0) return null;
+
+                const factorIncremento = 1 + ((porcentaje || 0) / 100);
+                const factorTasas      = 1 / (dif / 100); // = 100 / dif
+
+                return precio3 * factorIncremento * factorTasas;
+            }
+
+            function leerTasas() {
+                tasas.bcv  = parseFloat(el.tasaBcv?.value)  || 0;
+                tasas.alta = parseFloat(el.tasaAlta?.value) || 0;
+                localStorage.setItem('precios_tasa_bcv',  tasas.bcv);
+                localStorage.setItem('precios_tasa_alta', tasas.alta);
+                return tasas;
             }
 
             function debounce(fn, ms) {
@@ -418,8 +533,17 @@
                     if (searchId !== ultimaBusquedaId) return;
 
                     const data = await res.json();
+
                     productosOriginales = data.data || [];
+
+                    if (data.porc_incrementa !== undefined) {
+                        // Se aplica a todos los productos
+                        productosOriginales.forEach(p => {
+                            p.porc_incrementa = parseFloat(data.porc_incrementa) || 0;
+                        });
+                    }
                     renderTabla(productosOriginales);
+
                 } catch (e) {
                     if (e.name === 'AbortError') return;
                     console.error(e);
@@ -478,6 +602,18 @@
 
                     const COLSPAN = clienteSeleccionado ? 15 : 14;
 
+                    const tdPrecioCalc = clienteSeleccionado ? (() => {
+                        const precio3     = parseFloat(p.costod3) || 0;
+                        const porcentaje  = parseFloat(p.porc_incrementa) || 0;
+                        const sugerido    = calcularPrecioSugerido(precio3, porcentaje, tasas.bcv, tasas.alta);
+
+                        return `
+                                <td class="text-end col-precio-calc" data-precio-calc-id="${p.id}">
+                                    ${sugerido !== null ? fmtMoney(sugerido) : '<span class="text-muted">—</span>'}
+                                </td>
+                            `;
+                    })() : '';
+
                     return `
                     <tr data-id="${p.id}" class="${rowClass} ${rowClassActivo}">
                       <td><code>${esc(p.codprod)}</code></td>
@@ -520,7 +656,8 @@
                              data-original="${p.costod3}" data-tipo="number">${fmtMoney(p.costod3)}</div>
                       </td>
 
-                      ${tdPrecioCliente}
+                        ${tdPrecioCalc}
+                        ${tdPrecioCliente}
 
                       <td class="text-end ${margenClass} col-full" data-margen-id="${p.id}">${p.margen !== null ? p.margen + '%' : '—'}</td>
                       <td class="text-end col-full">${fmtMoney(p.existencia_total)}</td>
@@ -1078,8 +1215,9 @@
                 el.chipCliente.classList.remove('d-none');
                 el.chipCliente.classList.add('d-inline-flex');
                 el.thPrecioCliente.classList.remove('d-none');
+                el.thPrecioCalc.classList.remove('d-none');   // 🔥 NUEVO
                 el.tablaBody.dataset.codclie = codclie;
-                document.body.classList.add('modo-cliente');   // 🔥 activa modo cliente
+                document.body.classList.add('modo-cliente');
                 buscar();
             }
 
@@ -1088,8 +1226,9 @@
                 el.chipCliente.classList.add('d-none');
                 el.chipCliente.classList.remove('d-inline-flex');
                 el.thPrecioCliente.classList.add('d-none');
+                el.thPrecioCalc.classList.add('d-none');      // 🔥 NUEVO
                 el.tablaBody.dataset.codclie = '';
-                document.body.classList.remove('modo-cliente'); // 🔥 desactiva modo cliente
+                document.body.classList.remove('modo-cliente');
                 buscar();
             });
 
@@ -1098,6 +1237,39 @@
             [el.codinst, el.marca, el.activo, el.orden, el.limit].forEach((s) => {
                 s.addEventListener('change', () => buscar());
             });
+
+            [el.tasaBcv, el.tasaAlta].forEach(inp => {
+                inp?.addEventListener('input', () => {
+                    leerTasas();
+                    // Marcar visualmente si falta alguna
+                    el.tasaBcv.classList.toggle('tasa-faltante',  !tasas.bcv  && clienteSeleccionado);
+                    el.tasaAlta.classList.toggle('tasa-faltante', !tasas.alta && clienteSeleccionado);
+
+                    if (clienteSeleccionado) {
+                        actualizarColumnaPrecioCalc();
+                    }
+                });
+            });
+
+            /**
+             * Recalcula in-place la columna "Precio Calc." sin re-render completo.
+             */
+            function actualizarColumnaPrecioCalc() {
+                if (!clienteSeleccionado) return;
+
+                productosOriginales.forEach(p => {
+                    const td = el.tablaBody.querySelector(`[data-precio-calc-id="${p.id}"]`);
+                    if (!td) return;
+
+                    const precio3    = parseFloat(p.costod3) || 0;
+                    const porcentaje = parseFloat(p.porc_incrementa) || 0;
+                    const sugerido   = calcularPrecioSugerido(precio3, porcentaje, tasas.bcv, tasas.alta);
+
+                    td.innerHTML = sugerido !== null
+                        ? fmtMoney(sugerido)
+                        : '<span class="text-muted">—</span>';
+                });
+            }
 
             el.filtroAlerta.addEventListener('change', () => {
                 renderTabla(productosOriginales);
@@ -1113,6 +1285,7 @@
                 el.filtroAlerta.value = '';
                 buscar();
             });
+
 
             // Búsqueda inicial
             buscar();
