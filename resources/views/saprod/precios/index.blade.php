@@ -142,12 +142,12 @@
 
                     {{-- Cliente opcional --}}
                     <button type="button" class="btn btn-sm btn-outline-secondary" id="btnElegirCliente">
-                        <i class="fas fa-user-tag"></i> Elegir cliente
+                        <i class="bi bi-people"></i> Elegir cliente
                     </button>
                     <div id="chipCliente" class="d-none align-items-center gap-2">
                         <span class="badge bg-primary" id="chipClienteNombre"></span>
                         <button type="button" class="btn btn-sm btn-outline-danger" id="btnQuitarCliente" title="Quitar cliente">
-                            <i class="fas fa-times"></i>
+                            <i class="bi bi-x"></i>
                         </button>
                     </div>
                 </div>
@@ -479,7 +479,7 @@
                 if (dif <= 0) return null;
 
                 const factorIncremento = 1 + ((porcentaje || 0) / 100);
-                const factorTasas      = 1 / (dif / 100); // = 100 / dif
+                const factorTasas      = 1 + (dif / tasaBcv);
                 console.log(tasaBcv, tasaAlta, porcentaje, precio3, dif, factorIncremento, factorTasas);
                 return precio3 * factorIncremento * factorTasas;
             }
