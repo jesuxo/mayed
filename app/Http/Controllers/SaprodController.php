@@ -2054,11 +2054,11 @@ class SaprodController extends Controller
 
         // Margen + alerta de desfase
         foreach ($productos as $p) {
-            $p->existencia_total = (float) ($existencias[$p->codprod] ?? 0);
+            $p->existencia_total  = (isset($existencias[$p->codprod]))? $existencias[$p->codprod]+0 : 0;
             $s = $stats[$p->codprod] ?? null;
             $p->ultima_venta      = $s->ultima_venta ?? null;
             $p->compradores       = (int) ($s->compradores ?? 0);
-            $p->unidades_vendidas = (float) ($s->unidades_vendidas ?? 0);
+            $p->unidades_vendidas = (isset($s->unidades_vendidas))? $s->unidades_vendidas+0  : 0;
 
             // 🔥 SEMÁNTICA REAL:
             // preciod    = costo actual

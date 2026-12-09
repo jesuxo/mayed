@@ -229,6 +229,7 @@
                         <tr>
                             <th style="width:110px;">Código</th>
                             <th style="min-width:260px;">Descripción</th>
+                            <th style="width:80px;"  class="text-end">Exist.</th>
 
                             {{-- Solo en modo NO cliente --}}
                             <th style="width:110px;" class="col-full">Marca</th>
@@ -254,11 +255,11 @@
 
                             {{-- Solo en modo NO cliente --}}
                             <th style="width:90px;"  class="text-end col-full">Margen</th>
-                            <th style="width:80px;"  class="text-end col-full">Exist.</th>
+
                             <th style="width:110px;" class="col-full">Últ. venta</th>
                             <th style="width:100px;" class="text-end col-full">Comprad.</th>
                             <th style="width:70px;"  class="text-center col-full">Activo</th>
-                            <th style="width:90px;"  class="col-full"></th>
+                            <th style="width:90px;"  class=""></th>
                         </tr>
                         </thead>
                         <tbody data-codclie="">
@@ -625,6 +626,8 @@
                         <div contenteditable="true" class="editable" data-campo="descrip" data-id="${p.id}"
                              data-original="${esc(p.descrip)}" title="Click para editar">${esc(p.descrip)}</div>
                       </td>
+
+                      <td class="text-end">${p.existencia_total}</td>
                       <td class="col-full">
                         <div contenteditable="true" class="editable" data-campo="marca" data-id="${p.id}"
                              data-original="${esc(p.marca)}" title="Click para editar">${esc(p.marca || '')}</div>
@@ -664,7 +667,7 @@
                         ${tdPrecioCliente}
 
                       <td class="text-end ${margenClass} col-full" data-margen-id="${p.id}">${p.margen !== null ? p.margen + '%' : '—'}</td>
-                      <td class="text-end col-full">${fmtMoney(p.existencia_total)}</td>
+
                       <td class="col-full">${p.ultima_venta ? fmtDate(p.ultima_venta) : '<span class="text-muted">Nunca</span>'}</td>
                       <td class="text-end col-full">
                         <span class="badge bg-${p.compradores > 0 ? 'primary' : 'secondary'}">${p.compradores}</span>
@@ -674,7 +677,7 @@
                           <input class="form-check-input chk-activo" type="checkbox" data-id="${p.id}" ${p.activo == 1 ? 'checked' : ''}>
                         </div>
                       </td>
-                      <td class="text-end col-full">
+                      <td class="text-end  ">
                         <button type="button" class="btn btn-sm btn-outline-primary btn-ver" data-id="${p.id}" title="Ver detalle">
                           <i class="bi bi-eye"></i>
                         </button>
