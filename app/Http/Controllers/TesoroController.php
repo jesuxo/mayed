@@ -56,9 +56,9 @@ class TesoroController extends Controller
                     DB::rollBack();
                     return response()->json([
                         'success' => false,
-                        'status' => 'Bloqueado',
+                        'status'  => 'Bloqueado',
                         'mensaje' => "Esta referencia está bloqueada temporalmente. Intente nuevamente en {$tiempoRestante} minutos.",
-                        'codigo' => 'REFERENCIA_BLOQUEADA_TEMPORALMENTE',
+                        'codigo'  => 'REFERENCIA_BLOQUEADA_TEMPORALMENTE',
                         'tiempo_restante' => $tiempoRestante
                     ], 200);
                 }

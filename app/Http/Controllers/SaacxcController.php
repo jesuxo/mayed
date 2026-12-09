@@ -735,6 +735,8 @@ class SaacxcController extends Controller
                 $newcxc->descargar = 1;
                 $newcxc->EsUnPago  = 1;
                 $newcxc->xdev      = 0;
+                $newcxc->fecha1semana   = $fecha1;
+                $newcxc->fecha2semana   = $fecha2;
                 $newcxc->fk_transaccion = 0;
 
                 // Montos en Bs (convertidos)
@@ -910,7 +912,7 @@ class SaacxcController extends Controller
         // Buscar pagos pendientes de descargar (tipo 99 que aún no han sido procesados)
         $saacxc = Saacxc::selectRaw('id, montodolares, fk_sucursal, codclie,
                                   CancelE, CancelT, dolares, dolar_tranf, pesos, peso_tranf, euros,
-                                  tasadolar, tasapeso')
+                                  tasadolar, tasapeso, fecha1semana, fecha2semana')
             ->whereRaw("descargar = 1 AND tipocxc = 99 AND montodolares > 0 AND fk_sucursal = $sucursalid")
             ->first();
 
@@ -938,6 +940,8 @@ class SaacxcController extends Controller
                 'euros'         => $saacxc->euros,        // Efectivo EUR
                 'tasadolar'     => $saacxc->tasadolar,    // Tasa Bs/USD
                 'tasa_peso'     => $saacxc->tasapeso,     // Tasa COP/USD
+                'fecha1semana'  => $saacxc->fecha1semana, // fecha1
+                'fecha2semana'  => $saacxc->fecha2semana, // fecha2
                 'instrumentos'  => $instrumentos
             ];
         }

@@ -1403,13 +1403,13 @@
             });
 
             $('#contentcxcreport').html(`
-        <div class="text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Procesando...</span>
-            </div>
-            <p class="mt-3 text-muted">Procesando pago...</p>
-        </div>
-    `);
+                <div class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Procesando...</span>
+                    </div>
+                    <p class="mt-3 text-muted">Procesando pago...</p>
+                </div>
+            `);
 
             $.ajax({
                 url: '{{ route("cxcweb.procesar.pago.web") }}',

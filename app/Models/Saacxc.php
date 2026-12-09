@@ -14,7 +14,7 @@ class Saacxc extends Model
         'CodClie', 'NroUnico', 'NroRegi', 'FechaI', 'FechaE', 'FechaV', 'FechaT', 'CodEsta', 'CodUsua', 'CodOper', 'CodVend',
         'NumeroD', 'NumeroN', 'TipoCxc', 'Document', 'Notas1', 'Notas2', 'Notas3', 'Monto', 'MontoNeto', 'MtoTax', 'Saldo', 'SaldoOrg', 'BaseImpo',
         'TExento', 'CancelI', 'CancelA', 'CancelE', 'CancelC', 'CancelT', 'EsUnPago', 'dolares', 'pesos', 'dolar_tranf', 'euros', 'montodolares',
-        'tasadolar', 'xdev', 'tasapeso', 'fk_transaccion', 'tasaeuro', 'peso_tranf', 'cancelaUSD', 'descargar'
+        'tasadolar', 'xdev', 'tasapeso', 'fk_transaccion', 'tasaeuro', 'peso_tranf', 'cancelaUSD', 'descargar', 'fecha1semana', 'fecha2semana'
     ];
 
     public function sucursal  (){
