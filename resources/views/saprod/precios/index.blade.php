@@ -627,7 +627,11 @@
                              data-original="${esc(p.descrip)}" title="Click para editar">${esc(p.descrip)}</div>
                       </td>
 
-                      <td class="text-end">${p.existencia_total}</td>
+                      <td class="text-end">${
+                        (p.existencia_total ?? p.existen) !== undefined && (p.existencia_total ?? p.existen) !== null
+                            ?  (p.existencia_total ?? p.existen)
+                            : '<span class="text-muted">—</span>'
+                    }</td>
                       <td class="col-full">
                         <div contenteditable="true" class="editable" data-campo="marca" data-id="${p.id}"
                              data-original="${esc(p.marca)}" title="Click para editar">${esc(p.marca || '')}</div>
