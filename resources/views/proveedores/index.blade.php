@@ -372,16 +372,18 @@
                                         @endif
                                     </a>
                                 </li>
-                                <li class="nav-item">
-                                    <a class="nav-link {{ ($tab == 'tab6') ? 'active' : '' }}"
-                                       href="{{ route('proveedores.index', ['codprov' => $proveedor->codprov, 'tab' => 'tab6']) }}"
-                                       role="tab">
-                                        <i class="ri-bank-card-line"></i> Cuentas por Pagar
-                                        @if(isset($totalCxpDeuda) && $totalCxpDeuda > 0)
-                                            <span class="badge bg-warning ms-1">${{ number_format($totalCxpDeuda, 0) }}</span>
-                                        @endif
-                                    </a>
-                                </li>
+                                @if(Auth::user() and auth()->user()->can('menu_proveedores_cxp'))
+                                    <li class="nav-item">
+                                        <a class="nav-link {{ ($tab == 'tab6') ? 'active' : '' }}"
+                                           href="{{ route('proveedores.index', ['codprov' => $proveedor->codprov, 'tab' => 'tab6']) }}"
+                                           role="tab">
+                                            <i class="ri-bank-card-line"></i> Cuentas por Pagar
+                                            @if(isset($totalCxpDeuda) && $totalCxpDeuda > 0)
+                                                <span class="badge bg-warning ms-1">${{ number_format($totalCxpDeuda, 0) }}</span>
+                                            @endif
+                                        </a>
+                                    </li>
+                                @endif
                                 <li class="nav-item d-none">
                                     <a class="nav-link {{ ($tab == 'tab1') ? 'active' : '' }}" href="{{ route('proveedores.index', ['codprov' => $proveedor->codprov, 'tab' => 'tab1']) }}" role="tab">Pagos Pendientes</a>
                                 </li>
