@@ -166,7 +166,7 @@
             </div>
 
             {{-- KPIs --}}
-            <div class="row">
+            <div class="row {{(Auth::user() and auth()->user()->can('menu_proveedores_cxp'))? '' : 'd-none'}}"">
                 <div class="col-md-3">
                     <div class="kpi-card primary">
                         <div class="d-flex justify-content-between">
@@ -279,7 +279,7 @@
             </div>
 
             {{-- Modal CxP --}}
-            <div class="modal fade" id="cxpProveedorModal" tabindex="-1" aria-hidden="true">
+            <div class="modal fade {{(Auth::user() and auth()->user()->can('menu_proveedores_cxp'))? '' : 'd-none'}}"" id="cxpProveedorModal" tabindex="-1" aria-hidden="true">
                 <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
                     <div class="modal-content">
                         <div class="modal-header bg-danger text-white">
@@ -360,7 +360,7 @@
             </div>
 
             {{-- Gráficos --}}
-            <div class="row mt-3">
+            <div class="row mt-3 {{(Auth::user() and auth()->user()->can('menu_proveedores_cxp'))? '' : 'd-none'}}"">
                 <div class="col-md-6">
                     <div class="card">
                         <div class="card-header">
