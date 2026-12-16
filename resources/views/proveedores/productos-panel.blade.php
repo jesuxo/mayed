@@ -100,7 +100,7 @@
             @endif
 
             {{-- Filtros --}}
-            <div class="filtros-panel">
+            <div class="filtros-panel {{(Auth::user() and auth()->user()->can('menu_proveedores_cxp'))? '' : 'd-none'}}">
                 <form method="GET" action="{{ route('proveedores.productos-panel', $proveedor->codprov) }}" class="row g-3" id="filtrosForm">
                     <input type="hidden" name="filtro" value="{{ $filtro ?? 'todos' }}">
                     <div id="comprasIdsContainer"></div>
