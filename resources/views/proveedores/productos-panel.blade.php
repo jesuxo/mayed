@@ -517,8 +517,8 @@
                                 <th class="sortable text-end" data-sort="unidades_vendidas">Unidades Vendidas <i class="ri-arrow-up-down-line"></i></th>
                                 <th class="sortable text-end" data-sort="dias_sin_venta">Días sin Venta <i class="ri-arrow-up-down-line"></i></th>
                                 <th class="sortable text-end" data-sort="dias_stock">Días Stock <i class="ri-arrow-up-down-line"></i></th>
-                                <th class="sortable text-end" data-sort="ganancia">Ganancia <i class="ri-arrow-up-down-line"></i></th>
-                                <th class="sortable text-end" data-sort="margen">Margen % <i class="ri-arrow-up-down-line"></i></th>
+                                <th class="sortable text-end {{(Auth::user() and auth()->user()->can('menu_proveedores_cxp'))? '' : 'd-none'}}"" data-sort="ganancia">Ganancia <i class="ri-arrow-up-down-line"></i></th>
+                                <th class="sortable text-end {{(Auth::user() and auth()->user()->can('menu_proveedores_cxp'))? '' : 'd-none'}}"" data-sort="margen">Margen % <i class="ri-arrow-up-down-line"></i></th>
                                 <th class="sortable text-end" data-sort="ultima_compra">Última Compra <i class="ri-arrow-up-down-line"></i></th>
                                 <th class="text-center">Depósitos</th>
                             </tr>
@@ -605,10 +605,10 @@
                                         $ganancia = $precioVenta - $costo;
                                         $margen = $costo > 0 ? (($precioVenta - $costo) / $costo) * 100 : 0;
                                     @endphp
-                                    <td class="text-end {{ $ganancia < 0 ? 'text-danger' : 'text-success' }} fw-bold">
+                                    <td class="text-end {{(Auth::user() and auth()->user()->can('menu_proveedores_cxp'))? '' : 'd-none'}}" {{ $ganancia < 0 ? 'text-danger' : 'text-success' }} fw-bold">
                                         ${{ number_format($ganancia, 2, ',', '.') }}
                                     </td>
-                                    <td class="text-end">
+                                    <td class="text-end {{(Auth::user() and auth()->user()->can('menu_proveedores_cxp'))? '' : 'd-none'}}"">
                                         @if($margen > 0)
                                             <span class="badge bg-success">{{ number_format($margen, 1) }}%</span>
                                         @elseif($margen < 0)
