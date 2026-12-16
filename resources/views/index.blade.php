@@ -187,8 +187,10 @@
                 <div class="card-body  " style="padding: 0px !important;">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h3 class="mb-1">¡Bienvenido de nuevo, {{ Auth::user()->first_name ?? 'Usuario' }}!</h3>
+                            <h3 class="mb-1">¡Bienvenid@, {{ Auth::user()->first_name ?? 'Usuario' }}!</h3>
+                            @if(Auth::user() and auth()->user()->can('menu_reportes_ventas'))
                             <p class="mb-0 opacity-75">Aquí tienes un resumen de tu negocio</p>
+                            @endif
                         </div>
                         <div class="text-end">
                             <div class="h4 mb-1">{{ now()->format('l, d F Y') }}</div>
@@ -200,197 +202,200 @@
         </div>
     </div>
 
-    <!-- Fila 1: KPIs Principales -->
-    <div class="row g-4 mb-4">
-        <div class="col-xl-3 col-md-6">
-            <div class="card dashboard-card  ">
-                <div class="card-body">
-                    <div class="d-flex align-items-start justify-content-between">
-                        <div>
-                            <div class="stat-label">Total Ventas</div>
-                            <a href="/resumenVentas" class="stretched-link text-decoration-none">
-                                <div class="mt-3 text-muted small">
-                                    Ver resumen completo <i class="ri-arrow-right-line"></i>
-                                </div>
-                            </a>
+    @if(Auth::user() and auth()->user()->can('menu_reportes_ventas'))
+        <!-- Fila 1: KPIs Principales -->
+        <div class="row g-4 mb-4">
+            <div class="col-xl-3 col-md-6">
+                <div class="card dashboard-card  ">
+                    <div class="card-body">
+                        <div class="d-flex align-items-start justify-content-between">
+                            <div>
+                                <div class="stat-label">Total Ventas</div>
+                                <a href="/resumenVentas" class="stretched-link text-decoration-none">
+                                    <div class="mt-3 text-muted small">
+                                        Ver resumen completo <i class="ri-arrow-right-line"></i>
+                                    </div>
+                                </a>
+                            </div>
+                            <div class="card-icon-wrapper bg-soft-primary">
+                                <i class="ph-wallet fs-3 text-primary"></i>
+                            </div>
                         </div>
-                        <div class="card-icon-wrapper bg-soft-primary">
-                            <i class="ph-wallet fs-3 text-primary"></i>
-                        </div>
+
                     </div>
-
                 </div>
             </div>
-        </div>
 
-        <div class="col-xl-3 col-md-6">
-            <div class="card dashboard-card ">
-                <div class="card-body">
-                    <div class="d-flex align-items-start justify-content-between">
-                        <div>
-                            <div class="stat-label">Costo Inventario</div>
-                            <a href="/existencias" class="stretched-link text-decoration-none">
-                                <div class="mt-3 text-muted small">
-                                    Ver reporte inventario <i class="ri-arrow-right-line"></i>
-                                </div>
-                            </a>
+            <div class="col-xl-3 col-md-6">
+                <div class="card dashboard-card ">
+                    <div class="card-body">
+                        <div class="d-flex align-items-start justify-content-between">
+                            <div>
+                                <div class="stat-label">Costo Inventario</div>
+                                <a href="/existencias" class="stretched-link text-decoration-none">
+                                    <div class="mt-3 text-muted small">
+                                        Ver reporte inventario <i class="ri-arrow-right-line"></i>
+                                    </div>
+                                </a>
+                            </div>
+                            <div class="card-icon-wrapper bg-soft-success">
+                                <i class="ph-sketch-logo fs-3 text-success"></i>
+                            </div>
                         </div>
-                        <div class="card-icon-wrapper bg-soft-success">
-                            <i class="ph-sketch-logo fs-3 text-success"></i>
-                        </div>
+
                     </div>
-
                 </div>
             </div>
-        </div>
 
-        <div class="col-xl-3 col-md-6">
-            <div class="card dashboard-card">
-                <div class="card-body">
-                    <div class="d-flex align-items-start justify-content-between">
-                        <div>
-                            <div class="stat-label">Cuentas x Cobrar</div>
-                            <a href="/cxc" class="stretched-link text-decoration-none">
-                                <div class="mt-3 text-muted small">
-                                    Ver reporte cxc <i class="ri-arrow-right-line"></i>
-                                </div>
-                            </a>
+            <div class="col-xl-3 col-md-6">
+                <div class="card dashboard-card">
+                    <div class="card-body">
+                        <div class="d-flex align-items-start justify-content-between">
+                            <div>
+                                <div class="stat-label">Cuentas x Cobrar</div>
+                                <a href="/cxc" class="stretched-link text-decoration-none">
+                                    <div class="mt-3 text-muted small">
+                                        Ver reporte cxc <i class="ri-arrow-right-line"></i>
+                                    </div>
+                                </a>
+                            </div>
+                            <div class="card-icon-wrapper bg-soft-warning">
+                                <i class="ph-currency-dollar-bold fs-3 text-warning"></i>
+                            </div>
                         </div>
-                        <div class="card-icon-wrapper bg-soft-warning">
-                            <i class="ph-currency-dollar-bold fs-3 text-warning"></i>
-                        </div>
+
                     </div>
-
                 </div>
             </div>
-        </div>
 
-        <div class="col-xl-3 col-md-6">
-            <div class="card dashboard-card ">
-                <div class="card-body">
-                    <div class="d-flex align-items-start justify-content-between">
-                        <div>
-                            <div class="stat-label">Unidades Vendidas</div>
-                            <a href="/ventas/productos/sucursales" class="stretched-link text-decoration-none">
-                                <div class="mt-3 text-muted small">
-                                    Ver reporte <i class="ri-arrow-right-line"></i>
-                                </div>
-                            </a>
+            <div class="col-xl-3 col-md-6">
+                <div class="card dashboard-card ">
+                    <div class="card-body">
+                        <div class="d-flex align-items-start justify-content-between">
+                            <div>
+                                <div class="stat-label">Unidades Vendidas</div>
+                                <a href="/ventas/productos/sucursales" class="stretched-link text-decoration-none">
+                                    <div class="mt-3 text-muted small">
+                                        Ver reporte <i class="ri-arrow-right-line"></i>
+                                    </div>
+                                </a>
+                            </div>
+                            <div class="card-icon-wrapper bg-soft-danger">
+                                <i class="bi-box fs-3 text-danger"></i>
+                            </div>
                         </div>
-                        <div class="card-icon-wrapper bg-soft-danger">
-                            <i class="bi-box fs-3 text-danger"></i>
-                        </div>
+
                     </div>
-
                 </div>
             </div>
         </div>
-    </div>
 
-    <!-- Fila 2: Reportes y Módulos Especiales -->
-    <div class="row g-4  ">
-        <div class="col-lg-4">
-            <div class="card dashboard-card  ">
-                <div class="card-header bg-transparent border-0">
-                    <h5 class="section-title mb-0">
-                        <i class="ph-chart-line"></i>
-                        Resultado General
-                    </h5>
-                </div>
-
-                <div class="card-footer bg-transparent border-0">
-                    <a href="/ventas/resultado" class="btn btn-outline-primary w-100">
-                        Ver detalle completo
-                    </a>
-                </div>
-            </div>
-        </div>
-        @if(session('comercialid') == 1)
+        <!-- Fila 2: Reportes y Módulos Especiales -->
+        <div class="row g-4  ">
             <div class="col-lg-4">
                 <div class="card dashboard-card  ">
                     <div class="card-header bg-transparent border-0">
                         <h5 class="section-title mb-0">
-                            <i class="ri-cellphone-fill"></i>
-                            Existencias Celulares
+                            <i class="ph-chart-line"></i>
+                            Resultado General
                         </h5>
                     </div>
 
                     <div class="card-footer bg-transparent border-0">
-                        <a href="/existencia/celulares" class="btn btn-outline-warning w-100">
-                            Gestionar celulares
+                        <a href="/ventas/resultado" class="btn btn-outline-primary w-100">
+                            Ver detalle completo
                         </a>
                     </div>
                 </div>
             </div>
-        @endif
-        <div class="col-lg-4">
-            <div class="card dashboard-card ">
-                <div class="card-header bg-transparent border-0">
-                    <h5 class="section-title mb-0">
-                        <i class="bi bi-file-earmark-spreadsheet-fill"></i>
-                        Reporte de Compras
-                    </h5>
-                </div>
+            @if(session('comercialid') == 1)
+                <div class="col-lg-4">
+                    <div class="card dashboard-card  ">
+                        <div class="card-header bg-transparent border-0">
+                            <h5 class="section-title mb-0">
+                                <i class="ri-cellphone-fill"></i>
+                                Existencias Celulares
+                            </h5>
+                        </div>
 
-                @if(Auth::user() and auth()->user()->can('menu_compras'))
-                    <div class="card-footer bg-transparent border-0">
-                        <a href="/reporte/compra" class="btn btn-outline-secondary w-100">
-                            Ver reporte completo
-                        </a>
+                        <div class="card-footer bg-transparent border-0">
+                            <a href="/existencia/celulares" class="btn btn-outline-warning w-100">
+                                Gestionar celulares
+                            </a>
+                        </div>
                     </div>
-                @endif
-            </div>
-        </div>
-    </div>
+                </div>
+            @endif
+            <div class="col-lg-4">
+                <div class="card dashboard-card ">
+                    <div class="card-header bg-transparent border-0">
+                        <h5 class="section-title mb-0">
+                            <i class="bi bi-file-earmark-spreadsheet-fill"></i>
+                            Reporte de Compras
+                        </h5>
+                    </div>
 
-    <!-- Acciones Rápidas -->
-    <div class="row">
-        <div class="col-12">
-            <div class="quick-actions">
-                <h5 class="mb-3 text-white">Acciones Rápidas</h5>
-                <div class="d-flex flex-wrap gap-2">
-                    @if(Auth::user() and auth()->user()->can('menu_transferencias'))
-                        <a href="/transferencias/create" class="quick-action-btn">
-                            <i class="ri-add-line"></i>Ingresar Transferencia
-                        </a>
+                    @if(Auth::user() and auth()->user()->can('menu_compras'))
+                        <div class="card-footer bg-transparent border-0">
+                            <a href="/reporte/compra" class="btn btn-outline-secondary w-100">
+                                Ver reporte completo
+                            </a>
+                        </div>
                     @endif
-
-                    @if(session('comercialid') == 1)
-                        <a href="/tesoro" class="quick-action-btn">
-                            <i class="ri-add-line"></i>Confirmar Pago movil
-                        </a>
-                    @endif
-
-                    <a href="/reporte/instpagobs" class="quick-action-btn">
-                        <i class="ri-file-chart-line"></i> Rep InstPago BS
-                    </a>
-
-                    <a href="/reporte/instpagodolares" class="quick-action-btn">
-                        <i class="ri-file-chart-line"></i> Rep InstPago USD
-                    </a>
-
-                    @if(session('comercialid') == 6)
-                        <a href="/pagos-proveedores" class="quick-action-btn">
-                            <i class="ri-motorbike-fill"></i> Motos pagas
-                        </a>
-                    @endif
-
-                    <a href="/seriales/historial" class="quick-action-btn">
-                        <i class="bi bi-list-ul"></i> Historial Seriales
-                    </a>
-
-                    <a href="/cashea" class="quick-action-btn">
-                        <i class="bi bi-list-ul"></i> Cashea
-                    </a>
-
-                    <a href="/krece" class="quick-action-btn">
-                        <i class="bi bi-list-ul"></i> Krece
-                    </a>
-
                 </div>
             </div>
         </div>
-    </div>
+
+        <!-- Acciones Rápidas -->
+        <div class="row">
+            <div class="col-12">
+                <div class="quick-actions">
+                    <h5 class="mb-3 text-white">Acciones Rápidas</h5>
+                    <div class="d-flex flex-wrap gap-2">
+                        @if(Auth::user() and auth()->user()->can('menu_transferencias'))
+                            <a href="/transferencias/create" class="quick-action-btn">
+                                <i class="ri-add-line"></i>Ingresar Transferencia
+                            </a>
+                        @endif
+
+                        @if(session('comercialid') == 1)
+                            <a href="/tesoro" class="quick-action-btn">
+                                <i class="ri-add-line"></i>Confirmar Pago movil
+                            </a>
+                        @endif
+
+                        <a href="/reporte/instpagobs" class="quick-action-btn">
+                            <i class="ri-file-chart-line"></i> Rep InstPago BS
+                        </a>
+
+                        <a href="/reporte/instpagodolares" class="quick-action-btn">
+                            <i class="ri-file-chart-line"></i> Rep InstPago USD
+                        </a>
+
+                        @if(session('comercialid') == 6)
+                            <a href="/pagos-proveedores" class="quick-action-btn">
+                                <i class="ri-motorbike-fill"></i> Motos pagas
+                            </a>
+                        @endif
+
+                        <a href="/seriales/historial" class="quick-action-btn">
+                            <i class="bi bi-list-ul"></i> Historial Seriales
+                        </a>
+
+                        <a href="/cashea" class="quick-action-btn">
+                            <i class="bi bi-list-ul"></i> Cashea
+                        </a>
+
+                        <a href="/krece" class="quick-action-btn">
+                            <i class="bi bi-list-ul"></i> Krece
+                        </a>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    @endif
 
     <!-- Agrega esto en la sección de Acciones Rápidas -->
     <div class="row mt-4">
