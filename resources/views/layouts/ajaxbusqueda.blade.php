@@ -5,7 +5,9 @@
             <th width="5%" class="text-center">Código</th>
             <th width="30%" class="text-center">Producto</th>
             <th width="10%" class="text-center">Marca</th>
-            <th width="8%" class="text-center">CostoPro </th>
+            @if(Auth::user() and auth()->user()->can('products_cots_view'))
+                <th width="8%" class="text-center">CostoPro </th>
+            @endif
             <th width="8%" class="text-center">Precio3</th>
             <th width="25%" class="text-center">Existencias por Sucursal</th>
             <th width="5%" class="text-center">Total</th>
@@ -58,9 +60,11 @@
                             {{ $producto->marca }}
                     </div>
                 </td>
+                @if(Auth::user() and auth()->user()->can('products_cots_view'))
                 <td class="text-end align-middle">
                     ${{ number_format($producto->preciodpro, 2, ',', '.') }}
                 </td>
+                @endif
                 <td class="text-end align-middle">
                     ${{ number_format($producto->costod3, 2, ',', '.') }}
                 </td>
@@ -110,7 +114,7 @@
                         </a>
                     </div>
                 </td>
-                <td colspan="6" class="text-center py-4">
+                <td colspan="{{(Auth::user() and auth()->user()->can('products_cots_view'))? '6' : '5'}}" class="text-center py-4">
                     <div class="text-muted">
                         <i class="bi-search fs-1 d-block mb-2"></i>
                         <h6>No se encontraron productos</h6>
