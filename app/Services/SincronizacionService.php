@@ -1,418 +1,223 @@
 <?php
+// app/Services/SincronizacionService.php
 
 namespace App\Services;
 
-use App\Models\Pedido;
-use App\Models\PedidoItem;
-use App\Models\PedidoSerial;
-use App\Models\CostoAdicional;
-use App\Models\Saprod;
-use App\Models\Saexis;
-use App\Models\Saprov;
+use App\Models\Saseprcom;
+use App\Models\Sacomp;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
-class PedidoService
+class SincronizacionService
 {
-    protected $parametros;
+    protected $webUrl;
+    protected $webSucursal;
+    protected $comercialId;
 
     public function __construct()
     {
-        $this->parametros = \App\Helpers\ParametrosSistema::getParametrosSesion();
+        $this->comercialId = session('comercialid', 1);
+        $this->webUrl = config('app.web_url');
+        $this->webSucursal = config('app.web_sucursal', '');
     }
 
     /**
-     * Crear un nuevo pedido (orden de compra)
+     * Sincronizar compras pendientes a la plataforma web
      */
-    public function crearPedido($codprov, $fk_empresa = null)
+    public function sincronizarCompras()
     {
-        $fk_empresa = $fk_empresa ?: $this->parametros['empresa_id'];
-
-        // Validar que el proveedor existe
-        $proveedor = Saprov::where('codprov', $codprov)->first();
-        if (!$proveedor) {
-            throw new \Exception("Proveedor no encontrado");
-        }
-
-        // Generar número de pedido secuencial
-        $lastPedido = Pedido::where('codprov', $codprov)
-            ->where('fk_empresa', $fk_empresa)
-            ->orderBy('id', 'desc')
-            ->first();
-
-        $num = $lastPedido ? intval($lastPedido->num) + 1 : 1;
-        $num = str_pad($num, 8, '0', STR_PAD_LEFT);
-
-        $pedido = Pedido::create([
-            'codprov' => $codprov,
-            'num' => $num,
-            'fk_usuario' => Auth::id(),
-            'fecha' => now(),
-            'fk_empresa' => $fk_empresa,
-            'fk_sucursal' => $this->parametros['sucursal_id'],
-            'status' => '0',
-        ]);
-
-        // Agregar item por defecto (como en listaPedido.php)
-        $this->agregarItemDefault($pedido->id);
-
-        return $pedido;
-    }
-
-    /**
-     * Agregar un item temporal al pedido
-     */
-    public function agregarItemDefault($pedidoId)
-    {
-        return PedidoItem::create([
-            'fk_pedido' => $pedidoId,
-            'codprod' => 'CODPROD',
-            'cantidad' => 1,
-            'costo' => 0,
-            'precio' => 0,
-            'precio2' => 0,
-            'precio3' => 0,
-            'iva' => 16,
-            'fk_sucursal' => $this->parametros['sucursal_id'],
-        ]);
-    }
-
-    /**
-     * Agregar un producto al pedido
-     */
-    public function agregarProducto($pedidoId, $codprod)
-    {
-        // Verificar si ya existe
-        $existing = PedidoItem::where('fk_pedido', $pedidoId)
-            ->where('codprod', $codprod)
-            ->first();
-
-        if ($existing) {
-            return $existing;
-        }
-
-        $producto = Producto::where('codprod', $codprod)->first();
-        if (!$producto) {
-            throw new \Exception("Producto no encontrado");
-        }
-
-        $iva = $producto->esexento ? 0 : 16;
-
-        return PedidoItem::create([
-            'fk_pedido' => $pedidoId,
-            'codprod' => $codprod,
-            'cantidad' => 0,
-            'costo' => 0,
-            'precio' => 0,
-            'precio2' => 0,
-            'precio3' => 0,
-            'iva' => $iva,
-            'fk_sucursal' => $this->parametros['sucursal_id'],
-        ]);
-    }
-
-    /**
-     * Actualizar un item del pedido
-     */
-    public function actualizarItem($itemId, $campo, $valor)
-    {
-        $item = PedidoItem::with('pedido')->findOrFail($itemId);
-
-        switch ($campo) {
-            case 'cantidad':
-                $item->cantidad = $valor;
-                break;
-
-            case 'costo':
-                $item->costo = $valor;
-                $this->recalcularItem($item);
-                break;
-
-            case 'costopesos':
-                $item->costopesos = $valor;
-                $dolar = $this->parametros['dolarpesocompra'];
-                if ($dolar > 0) {
-                    $item->costo = $valor / $dolar;
-                }
-                $this->recalcularItem($item);
-                break;
-
-            case 'costadicional':
-                $item->costadicional = $valor;
-                $this->recalcularItem($item);
-                break;
-
-            case 'porc1':
-            case 'porc2':
-            case 'porc3':
-                $item->$campo = $valor;
-                $this->recalcularItem($item);
-                break;
-
-            case 'precio':
-            case 'precio2':
-            case 'precio3':
-                $item->$campo = $valor;
-                $fixedName = $campo . '_fixed';
-                $item->$fixedName = true;
-                $this->recalcularUtilidad($item);
-                break;
-
-            case 'precio1pesos':
-            case 'precio2pesos':
-            case 'precio3pesos':
-                $item->$campo = $valor;
-                $pesoxdolar = \App\Helpers\ParametrosSistema::getPesoXDolar();
-                if ($pesoxdolar > 0) {
-                    $precioName = str_replace('pesos', '', $campo);
-                    $item->$precioName = ($valor / $pesoxdolar) * 1.16;
-                }
-                break;
-
-            case 'preciotodos':
-                $this->actualizarTodosPrecios($item, $valor);
-                break;
-
-            case 'codprod':
-                $producto = Producto::where('codprod', $valor)->first();
-                if ($producto) {
-                    $item->codprod = $valor;
-                    $item->iva = $producto->esexento ? 0 : 16;
-                    $item->cantidad = 0;
-                    $item->referencia = '';
-                    $item->producto = '';
-                }
-                break;
-
-            case 'referencia':
-            case 'producto':
-                $item->$campo = $valor;
-                break;
-
-            case 'iva':
-                $item->iva = $valor;
-                $this->recalcularItem($item);
-                break;
-
-            default:
-                throw new \Exception("Campo no soportado: $campo");
-        }
-
-        $item->save();
-
-        // Recalcular totales del pedido
-        $this->recalcularPedido($item->pedido);
-
-        return $item;
-    }
-
-    /**
-     * Recalcular un item (resultados y precios)
-     */
-    protected function recalcularItem(PedidoItem $item)
-    {
-        $costo = $item->costo + $item->costadicional;
-
-        // Aplicar descuentos
-        $result = $costo;
-        $result = $result - ($result * ($item->porc1 / 100));
-        $result = $result - ($result * ($item->porc2 / 100));
-        $result = $result - ($result * ($item->porc3 / 100));
-
-        $item->result = $result;
-
-        // Recalcular precios solo si no están fijos
-        if (!$item->precio_fixed) {
-            $precio = $this->calcularPrecioDesdeCosto($result, $item->utilidad, $item->iva);
-            $item->precio = round($precio, 4);
-
-            if (!$item->precio2_fixed) {
-                $item->precio2 = $item->precio;
-            }
-            if (!$item->precio3_fixed) {
-                $item->precio3 = $item->precio;
-            }
-        }
-
-        $item->save();
-
-        return $item;
-    }
-
-    /**
-     * Calcular precio desde costo
-     */
-    protected function calcularPrecioDesdeCosto($costo, $utilidad, $iva)
-    {
-        $preciobase = $this->parametros['preciobase'];
-        $precioLineal = $this->parametros['precioLineal'];
-
-        if ($preciobase == 0) {
-            // Margen sobre precio de venta
-            $calc = (100 - $utilidad) / 100;
-            if ($calc <= 0) {
-                $calc = 0.01;
-            }
-            $precio = $costo / $calc;
-        } else {
-            // Margen sobre costo
-            $precio = $costo * (1 + ($utilidad / 100));
-        }
-
-        // Aplicar IVA
-        $precio = $precio * (1 + ($iva / 100));
-
-        return $precio;
-    }
-
-    /**
-     * Calcular utilidad desde precio
-     */
-    protected function recalcularUtilidad(PedidoItem $item)
-    {
-        $preciobase = $this->parametros['preciobase'];
-        $precio = $item->precio;
-        $costo = $item->result;
-
-        if ($precio > 0 && $costo > 0) {
-            if ($preciobase == 0) {
-                // Margen sobre precio de venta
-                $utilidad = (($precio - $costo) / $precio) * 100;
-            } else {
-                // Margen sobre costo
-                $utilidad = (($precio - $costo) / $costo) * 100;
-            }
-            $item->utilidad = round($utilidad, 2);
-        }
-
-        $item->save();
-    }
-
-    /**
-     * Actualizar todos los precios a un mismo valor
-     */
-    protected function actualizarTodosPrecios(PedidoItem $item, $valor)
-    {
-        $pesoxdolar = \App\Helpers\ParametrosSistema::getPesoXDolar();
-
-        if ($this->parametros['precioenpesos'] && $pesoxdolar > 0) {
-            $precioDolar = $valor / $pesoxdolar;
-            $item->precio1pesos = $valor;
-            $item->precio2pesos = $valor;
-            $item->precio3pesos = $valor;
-            $item->precio = $precioDolar;
-            $item->precio2 = $precioDolar;
-            $item->precio3 = $precioDolar;
-        } else {
-            $item->precio = $valor;
-            $item->precio2 = $valor;
-            $item->precio3 = $valor;
-        }
-
-        $item->precio_fixed = true;
-        $item->precio2_fixed = true;
-        $item->precio3_fixed = true;
-
-        $item->save();
-    }
-
-    /**
-     * Recalcular totales del pedido
-     */
-    public function recalcularPedido(Pedido $pedido)
-    {
-        $items = $pedido->items;
-
-        $totalResult = 0;
-        $monto = 0;
-        $montoadicional = 0;
-
-        foreach ($items as $item) {
-            $costo = $item->costo + $item->costadicional;
-            $monto += $costo * $item->cantidad;
-            $montoadicional += $item->costadicional * $item->cantidad;
-            $totalResult += ($item->result) * $item->cantidad;
-        }
-
-        $pedido->monto = $monto;
-        $pedido->montoadicional = $montoadicional;
-        $pedido->total = $totalResult;
-
-        $pedido->save();
-
-        return $pedido;
-    }
-
-    /**
-     * Colocar costos y precios actuales (desde SAPROD)
-     */
-    public function colocarCostosPrecios($pedidoId)
-    {
-        $items = PedidoItem::where('fk_pedido', $pedidoId)->get();
-
-        foreach ($items as $item) {
-            $producto = Producto::where('codprod', $item->codprod)->first();
-            if (!$producto) {
-                continue;
-            }
-
-            $updateData = [];
-
-            // Costos desde el producto
-            if (!$item->costo || $item->costo == 0) {
-                $updateData['costo'] = $producto->preciod;
-            }
-
-            // Precios desde el producto
-            $updateData['precio'] = $producto->costod;
-            $updateData['precio2'] = $producto->costod2;
-            $updateData['precio3'] = $producto->costod3;
-
-            if ($this->parametros['precioenpesos']) {
-                $updateData['precio1pesos'] = $producto->prepesos1 ?? 0;
-                $updateData['precio2pesos'] = $producto->prepesos2 ?? 0;
-                $updateData['precio3pesos'] = $producto->prepesos3 ?? 0;
-            }
-
-            $item->update($updateData);
-
-            // Recalcular item
-            $this->recalcularItem($item);
-        }
-
-        return $this->recalcularPedido(Pedido::find($pedidoId));
-    }
-
-    /**
-     * Eliminar un item del pedido
-     */
-    public function eliminarItem($itemId)
-    {
-        $item = PedidoItem::findOrFail($itemId);
-        $pedidoId = $item->fk_pedido;
-
-        // Eliminar seriales asociados
-        PedidoSerial::where('fk_itemid', $itemId)->delete();
-
-        $item->delete();
-
-        // Recalcular pedido
-        $pedido = Pedido::find($pedidoId);
-        if ($pedido) {
-            $this->recalcularPedido($pedido);
-        }
-
-        return true;
-    }
-
-    /**
-     * Obtener items marcados para compra
-     */
-    public function getItemsParaCompra($pedidoId, $itemsSeleccionados)
-    {
-        return PedidoItem::where('fk_pedido', $pedidoId)
-            ->whereIn('id', $itemsSeleccionados)
+        $sucursalId = session('sucursal_id', 1);
+
+        // Obtener compras no sincronizadas
+        $compras = Sacomp::where('sync', false)
+            ->where('fk_sucursal', $sucursalId)
+            ->whereIn('tipocom', ['H', 'U', 'I', 'Y'])
+            ->orderBy('id')
+            ->limit(50)
             ->get();
+
+        if ($compras->isEmpty()) {
+            return ['message' => 'No hay compras pendientes de sincronizar'];
+        }
+
+        $comprasData = [];
+
+        foreach ($compras as $compra) {
+            $items = $compra->items;
+            $seriales = $compra->seriales;
+
+            $compraData = [
+                'tipocom' => $compra->tipocom,
+                'nrounico' => $compra->nrounico,
+                'numerod' => $compra->numerod,
+                'numeron' => $compra->numeron,
+                'nroctrol' => $compra->nroctrol,
+                'numeror' => $compra->numeror,
+                'fechat' => $compra->fechat,
+                'fechai' => $compra->fechai,
+                'fechae' => $compra->fechae,
+                'fechav' => $compra->fechav,
+                'codusua' => $compra->codusua,
+                'codesta' => $compra->codesta,
+                'signo' => $compra->signo,
+                'codoper' => $compra->codoper,
+                'codprov' => $compra->codprov,
+                'codubic' => $compra->codubic,
+                'descrip' => $compra->descrip,
+                'direc1' => $compra->direc1,
+                'direc2' => $compra->direc2,
+                'telef' => $compra->telef,
+                'id3' => $compra->id3,
+                'monto' => $compra->monto,
+                'totalprd' => $compra->totalprd,
+                'totalsrv' => $compra->totalsrv,
+                'tgravable' => $compra->tgravable,
+                'fletes' => $compra->fletes,
+                'mtotax' => $compra->mtotax,
+                'reteniva' => $compra->reteniva,
+                'descto1' => $compra->descto1,
+                'descto2' => $compra->descto2,
+                'totaldeuda' => $compra->totaldeuda,
+                'mtototal' => $compra->mtototal,
+                'texento' => $compra->texento,
+                'porcret' => $compra->porcret,
+                'credito' => $compra->credito,
+                'notas1' => $compra->notas1,
+                'notas2' => $compra->notas2,
+                'notas3' => $compra->notas3,
+                'notas5' => $compra->notas5,
+                'fk_sucursal' => $this->webSucursal,
+                'allitems' => [],
+                'seriales' => [],
+            ];
+
+            // Agregar items
+            foreach ($items as $item) {
+                $compraData['allitems'][] = [
+                    'tipocom' => $item->tipocom,
+                    'esserv' => $item->esserv,
+                    'numerod' => $item->numerod,
+                    'codprov' => $item->codprov,
+                    'nrolinea' => $item->nrolinea,
+                    'nrolineac' => $item->nrolineac,
+                    'signo' => $item->signo,
+                    'fechae' => $item->fechae,
+                    'coditem' => $item->coditem,
+                    'refere' => $item->refere,
+                    'codubic' => $item->codubic,
+                    'otipo' => $item->otipo,
+                    'onumero' => $item->onumero,
+                    'descrip1' => $item->descrip1,
+                    'descrip2' => $item->descrip2,
+                    'descrip3' => $item->descrip3,
+                    'cantidad' => $item->cantidad,
+                    'costo' => $item->costo,
+                    'totalitem' => $item->totalitem,
+                    'precio' => $item->precio,
+                    'mtotax' => $item->mtotax,
+                    'costorg' => $item->costorg,
+                    'nrounicol' => $item->nrounicol,
+                    'existantu' => $item->existantu,
+                    'existant' => $item->existant,
+                    'precio1' => $item->precio1,
+                    'precio2' => $item->precio2,
+                    'fechal' => $item->fechal,
+                    'fechav' => $item->fechav,
+                    'nrolote' => $item->nrolote,
+                    'esunid' => $item->esunid,
+                    'esexento' => $item->esexento,
+                    'usaserv' => $item->usaserv,
+                    'preciod' => $item->preciod,
+                    'preciod2' => $item->preciod2,
+                    'costod' => $item->costod,
+                    'costod2' => $item->costod2,
+                    'costod3' => $item->costod3,
+                    'result' => $item->result,
+                    'precioanterior' => $item->precioanterior,
+                    'costoanterior' => $item->costoanterior,
+                    'costoorig' => $item->costoorig,
+                    'porc1' => $item->porc1,
+                    'porc2' => $item->porc2,
+                    'porc3' => $item->porc3,
+                    'fk_sucursal' => $this->webSucursal,
+                ];
+            }
+
+            // Agregar seriales
+            foreach ($seriales as $serial) {
+                $compraData['seriales'][] = [
+                    'codsucu'     => $serial->codsucu,
+                    'tipocom'     => $serial->tipocom,
+                    'numerod'     => $serial->numerod,
+                    'codprov'     => $serial->codprov,
+                    'nrolinea'    => $serial->nrolinea,
+                    'nrolineac'   => $serial->nrolineac,
+                    'nroserial'   => $serial->nroserial,
+                    'coditem'     => $serial->coditem,
+                    'codubic'     => $serial->codubic,
+                    'fk_sucursal' => $this->webSucursal,
+                ];
+            }
+
+            $comprasData[] = $compraData;
+        }
+
+        // Enviar al web service
+        $response = Http::post($this->webUrl . '/sacomp/sync/doc', [
+            'compras'  => json_encode($comprasData),
+            'dato'     => config('app.sync_token'),
+            'sucursal' => '300' . $this->webSucursal,
+        ]);
+
+        if ($response->successful()) {
+            $result = $response->json();
+
+            if (isset($result['updated']) && $result['updated']) {
+                // Marcar como sincronizadas
+                foreach ($compras as $compra) {
+                    $compra->update(['sync' => true]);
+                }
+            }
+
+            return [
+                'success'  => true,
+                'message'  => 'Compras sincronizadas exitosamente',
+                'count'    => $compras->count(),
+                'response' => $result,
+            ];
+        }
+
+        Log::error('Error en sincronización de compras', [
+            'url'      => $this->webUrl,
+            'response' => $response->body(),
+        ]);
+
+        return [
+            'success' => false,
+            'message' => 'Error al sincronizar compras',
+            'error'   => $response->body(),
+        ];
+    }
+
+    /**
+     * Sincronizar una compra específica
+     */
+    public function sincronizarCompra($numerod, $codprov, $tipocom = 'H')
+    {
+        $compra = Sacomp::where('numerod', $numerod)
+            ->where('codprov', $codprov)
+            ->where('tipocom', $tipocom)
+            ->first();
+
+        if (!$compra) {
+            return ['success' => false, 'message' => 'Compra no encontrada'];
+        }
+
+        // Marcar como sincronizada
+        $compra->update(['sync' => false]);
+
+        // Ejecutar sincronización general
+        return $this->sincronizarCompras();
     }
 }

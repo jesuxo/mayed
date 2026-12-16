@@ -176,6 +176,7 @@
 @endsection
 
 @section('content')
+    @if(Auth::user()  and auth()->user()->can('menu_productos_existencias') )
 
     <div class="row">
         <div class="col-12">
@@ -678,10 +679,12 @@
             </div>
         </div>
     </div>
+    @endif
 @endsection
 
 @section('scripts')
     <script src="{{ URL::asset('build/js/app.js') }}"></script>
+    @if(Auth::user()  and auth()->user()->can('menu_productos_existencias') )
     <script>
         var codalte = '';
         var busqued = '';
@@ -914,4 +917,5 @@
             });
         });
     </script>
+    @endif
 @endsection

@@ -1,49 +1,46 @@
 <?php
-// app/Models/Pedido.php
-
+// app/Models/PedidoSerial.php
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class Pedido extends Model
+class PedidoSerial extends Model
 {
-    protected $table = 'pedidos';
+    use HasFactory;
+
+    protected $table = 'pedido_seriales';
 
     protected $fillable = [
-        'codprov', 'num', 'fk_usuario', 'fecha', 'fk_empresa', 'monto', 'total',
-        'montoadicional', 'status', 'recepcion', 'unidades', 'observaciones',
-        'porc1', 'porc2', 'porc3', 'fk_sucursal', 'sync'
+        'fk_itemid',
+        'serial',
+        'fk_sucursal',
     ];
 
-    protected $casts = [
-        'fecha' => 'datetime',
-        'recepcion' => 'date',
-        'monto' => 'decimal:2',
-        'total' => 'decimal:2',
-        'montoadicional' => 'decimal:2',
-        'unidades' => 'decimal:2',
-        'porc1' => 'decimal:2',
-        'porc2' => 'decimal:2',
-        'porc3' => 'decimal:2',
-    ];
-
-    public function items()
+    /**
+     * Relación con el item del pedido
+     */
+    public function item(): BelongsTo
     {
-        return $this->hasMany(PedidoItem::class, 'fk_pedido');
+        return $this->belongsTo(PedidoItem::class, 'fk_itemid');
     }
 
-    public function proveedor()
+    /**
+     * Scope para seriales de un item específico
+     */
+    public function scopePorItem($query, $itemId)
     {
-        return $this->belongsTo(Saprov::class, 'codprov', 'codprov');
+        return $query->where('fk_itemid', $itemId);
     }
 
-    public function costosAdicionales()
+    /**
+     * Verificar si un serial ya existe en el item
+     */
+    public static function existeEnItem($itemId, $serial): bool
     {
-        return $this->hasMany(CostoAdicional::class, 'fk_pedido');
-    }
-
-    public function compra()
-    {
-        return $this->hasOne(Sacomp::class, 'fk_pedido');
+        return self::where('fk_itemid', $itemId)
+            ->where('serial', $serial)
+            ->exists();
     }
 }

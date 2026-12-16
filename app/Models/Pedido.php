@@ -1,114 +1,159 @@
 <?php
-// app/Models/PagoProveedor.php
-
+// app/Models/Pedido.php
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class PagoProveedor extends Model
+class Pedido extends Model
 {
-    protected $table = 'pagos_proveedores';
+    use HasFactory;
+
+    protected $table = 'pedidos';
 
     protected $fillable = [
-        'folio',
-        'fecha_pago',
         'codprov',
-        'numero_aprobacion',
-        'monto_total',
-        'notas',
-        'estado'
+        'num',
+        'fk_usuario',
+        'fecha',
+        'fk_empresa',
+        'monto',
+        'total',
+        'montoadicional',
+        'status',
+        'recepcion',
+        'unidades',
+        'observaciones',
+        'porc1',
+        'porc2',
+        'porc3',
+        'fk_sucursal',
+        'sync',
     ];
 
     protected $casts = [
-        'fecha_pago'  => 'date',
-        'monto_total' => 'decimal:2',
-        'created_at'  => 'datetime',
-        'updated_at'  => 'datetime'
+        'fecha' => 'datetime',
+        'recepcion' => 'date',
+        'monto' => 'decimal:2',
+        'total' => 'decimal:2',
+        'montoadicional' => 'decimal:2',
+        'unidades' => 'decimal:2',
+        'porc1' => 'decimal:2',
+        'porc2' => 'decimal:2',
+        'porc3' => 'decimal:2',
+        'sync' => 'boolean',
     ];
 
-    protected $withCount = ['comprobantes'];
+    /**
+     * Relación con los items del pedido
+     */
+    public function items(): HasMany
+    {
+        return $this->hasMany(PedidoItem::class, 'fk_pedido');
+    }
 
-    // Estados
-    const ESTADO_PENDIENTE  = 'pendiente';
-    const ESTADO_PARCIAL    = 'parcial';
-    const ESTADO_COMPLETADO = 'completado';
-    const ESTADO_APROBADO   = 'aprobado';
-
-    public function proveedor()
+    /**
+     * Relación con el proveedor
+     */
+    public function proveedor(): BelongsTo
     {
         return $this->belongsTo(Saprov::class, 'codprov', 'codprov');
     }
 
-    public function detalles()
+    /**
+     * Relación con los costos adicionales
+     */
+    public function costosAdicionales(): HasMany
     {
-        return $this->hasMany(PagoProveedorDetalle::class, 'pago_id');
+        return $this->hasMany(CostoAdicional::class, 'fk_pedido');
     }
 
-    public function comprobantes()
+    /**
+     * Relación con la compra generada
+     */
+    public function compra(): BelongsTo
     {
-        return $this->hasMany(PagoComprobante::class, 'pago_id');
+        return $this->belongsTo(Sacomp::class, 'fk_pedido');
     }
 
-    public function despachos()
+    /**
+     * Scope para pedidos activos (no procesados)
+     */
+    public function scopeActivos($query)
     {
-        return $this->hasMany(DespachoProveedor::class, 'pago_id');
+        return $query->where('status', '0');
     }
 
-    public function getTotalProductosAttribute()
+    /**
+     * Scope para pedidos por proveedor
+     */
+    public function scopePorProveedor($query, $codprov)
     {
-        return $this->detalles->sum('cantidad');
+        return $query->where('codprov', $codprov);
     }
 
-    public function getTotalRecibidoAttribute()
+    /**
+     * Recalcular totales del pedido
+     */
+    public function recalcularTotales(): array
     {
-        return $this->detalles->sum('cantidad_recibida');
-    }
+        $monto = 0;
+        $totalResult = 0;
+        $montoadicional = 0;
 
-    public function getMontoPendienteAttribute()
-    {
-        return $this->detalles->sum(function($detalle) {
-            return $detalle->pendiente * $detalle->precio_unitario;
-        });
-    }
-
-    public function getTotalPendienteAttribute()
-    {
-        return $this->total_productos - $this->total_recibido;
-    }
-
-    public function getPorcentajeRecibidoAttribute()
-    {
-        if ($this->total_productos == 0) return 0;
-        return round(($this->total_recibido / $this->total_productos) * 100, 2);
-    }
-
-    public function actualizarEstado()
-    {
-        $totalPendiente = $this->total_pendiente;
-
-        if ($totalPendiente == 0) {
-            $this->estado = self::ESTADO_COMPLETADO;
-        } elseif ($this->total_recibido > 0) {
-            $this->estado = self::ESTADO_PARCIAL;
-        } else {
-            $this->estado = self::ESTADO_PENDIENTE;
+        foreach ($this->items as $item) {
+            $costo = $item->costo + $item->costadicional;
+            $monto += $costo * $item->cantidad;
+            $montoadicional += $item->costadicional * $item->cantidad;
+            $totalResult += $item->result * $item->cantidad;
         }
 
-        $this->saveQuietly();
+        $this->monto = $monto;
+        $this->montoadicional = $montoadicional;
+        $this->total = $totalResult;
+        $this->save();
+
+        return [
+            'monto' => $monto,
+            'montoadicional' => $montoadicional,
+            'total' => $totalResult,
+        ];
     }
 
+    /**
+     * Obtener items marcados para compra
+     */
+    public function getItemsParaCompra()
+    {
+        $itemsCompra = session('itemcompra', []);
+        return $this->items()
+            ->whereIn('codprod', array_keys($itemsCompra))
+            ->where('codprod', '!=', 'CODPROD')
+            ->get();
+    }
+
+    /**
+     * Verificar si tiene items para comprar
+     */
+    public function tieneItemsParaCompra(): bool
+    {
+        return $this->getItemsParaCompra()->count() > 0;
+    }
+
+    /**
+     * Boot del modelo
+     */
     protected static function boot()
     {
         parent::boot();
 
-        static::creating(function ($pago) {
-            if (empty($pago->folio)) {
-                $year = date('Y');
-                $last = self::whereYear('created_at', $year)->count() + 1;
-                $pago->folio = 'PED-' . $year . '-' . str_pad($last, 4, '0', STR_PAD_LEFT);
+        // Antes de guardar, sincronizar totales
+        static::saving(function ($pedido) {
+            if ($pedido->isDirty(['monto', 'total', 'montoadicional'])) {
+                // Ya se están actualizando manualmente
             }
         });
     }
-
 }

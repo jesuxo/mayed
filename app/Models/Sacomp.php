@@ -58,4 +58,22 @@ class Sacomp extends Model
             return "$d/$m/$y";
         }
     }
+
+    public function pedido()
+    {
+        return $this->belongsTo(Pedido::class, 'fk_pedido');
+    }
+
+    public function cxc()
+    {
+        return $this->hasMany(CxcProveedor::class, 'numerod', 'numerod')
+            ->where('codprov', $this->codprov);
+    }
+
+    public function serialescom()
+    {
+        return $this->hasMany(CompraSerial::class, 'numerod', 'numerod')
+            ->whereColumn('tipocom', 'tipocom')
+            ->whereColumn('codprov', 'codprov');
+    }
 }

@@ -1,65 +1,46 @@
 <?php
-
+// app/Helpers/Helpers.php
 namespace App\Helpers;
 
-use App\Models\Sacomercial;
-use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 
-class ParametrosSistema
-{
-    public static function getParametrosSesion()
+if (!function_exists('completarcadena')) {
+    function completarcadena($cadena, $longitud, $caracter = '0')
     {
-        return [
-            'preciobase'         => Session::get('preciobase', 0),
-            'precioenpesos'      => Session::get('precioenpesos', 0),
-            'precioLineal'       => Session::get('precioLineal', 0),
-            'soloinvnota'        => Session::get('soloinvnota', 0),
-            'nadaNota'           => Session::get('nadaNota', 0),
-            'dolarpesocompra'    => Session::get('dolarpesocompra', 0),
-            'fleteenpedido'      => Session::get('fleteenpedido', 0),
-            'empresa_id'         => Session::get('empresa_id', 1),
-            'sucursal_id'        => Session::get('sucursal_id', 1),
-            'comercial_id'       => Session::get('comercialid', 1),
-            'codubiccompra'      => Session::get('codubiccompra', ''),
-            'descuentoc'         => Session::get('descuentoc', 0),
-            'fletecompra'        => Session::get('fletecompra', 0),
-            'tasa'               => Session::get('tasa', 0),
-            'emision'            => Session::get('emision', date('d/m/Y')),
-            'numerod'            => Session::get('numerod', ''),
-            'retencion'          => Session::get('retencion', 0),
-            'retencioncomp'      => Session::get('retencioncomp', 0),
-            'nogenerarretencion' => Session::get('nogenerarretencion', 0),
-            'decontado'          => Session::get('decontado', 0),
-            'deimportacion'      => Session::get('deimportacion', 0),
-            'notas1'             => Session::get('notas1', ''),
-            'notas2'             => Session::get('notas2', ''),
-            'notas3'             => Session::get('notas3', ''),
-            'notas4'             => Session::get('notas4', ''),
-            'notas5'             => Session::get('notas5', ''),
-        ];
+        return str_pad($cadena, $longitud, $caracter, STR_PAD_LEFT);
     }
+}
 
-    public static function getPesoXDolar()
+if (!function_exists('verificarFecha')) {
+    function verificarFecha($fecha)
     {
-        // Obtener de configuración de la empresa
-        /*$pesoxdolar = Sacomercial::where('valporc', '>', 0)
-            ->orWhere('pesoxdolar', '>', 0)
-            ->value('pesoxdolar');*/
-        $pesoxdolar = 0;
-
-        return $pesoxdolar ?: 0;
+        if (strlen($fecha) != 10) return false;
+        list($d, $m, $y) = explode('/', $fecha);
+        return checkdate($m, $d, $y);
     }
+}
 
-    public static function getTasaOficial()
+if (!function_exists('fecha1menorfecha2')) {
+    function fecha1menorfecha2($fecha1, $fecha2)
     {
-        // Obtener tasa del día desde la tabla dicom
-        $fecha = date('Y-m-d');
-       /* $dolar = \DB::table('dicom')
-            ->where('fk_tipo', 2)
-            ->where('fecha', $fecha)
-            ->first();*/
-        $dolar = 0;
+        list($d1, $m1, $y1) = explode('/', $fecha1);
+        list($d2, $m2, $y2) = explode('/', $fecha2);
+        $timestamp1 = mktime(0, 0, 0, $m1, $d1, $y1);
+        $timestamp2 = mktime(0, 0, 0, $m2, $d2, $y2);
+        return $timestamp1 <= $timestamp2;
+    }
+}
 
-        return $dolar ? $dolar->bs : 0;
+if (!function_exists('getFechaHoy')) {
+    function getFechaHoy()
+    {
+        return date('Y-m-d');
+    }
+}
+
+if (!function_exists('getFechaHoyRegular')) {
+    function getFechaHoyRegular()
+    {
+        return date('d/m/Y');
     }
 }

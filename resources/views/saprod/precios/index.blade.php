@@ -111,6 +111,7 @@
     </style>
 @endsection
 @section('content')
+    @if(Auth::user() and auth()->user()->can('menu_productos_modificar_precios'))
     <div class="container-fluid py-3">
 
         <div class="card shadow-sm">
@@ -354,9 +355,12 @@
             </div>
         </div>
     </div>
+    @endif
 @endsection
 
 @section('scripts')
+    <script src="{{ URL::asset('build/js/app.js') }}"></script>
+    @if(Auth::user() and auth()->user()->can('menu_productos_modificar_precios'))
     <script>
         (function () {
             'use strict';
@@ -1303,6 +1307,7 @@
 
         })();
     </script>
+    @endif
 @endsection
 
 

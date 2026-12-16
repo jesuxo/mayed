@@ -40,4 +40,11 @@ class Saitemcom extends Model
             ->whereColumn('coditem', 'coditem');
     }
 
+    public function seriales()
+    {
+        return $this->hasMany(CompraSerial::class, 'numerod', 'numerod')
+            ->whereColumn('tipocom', 'tipocom')
+            ->whereColumn('nrolinea', 'nrolinea')
+            ->whereColumn('coditem', 'coditem');
+    }
 }

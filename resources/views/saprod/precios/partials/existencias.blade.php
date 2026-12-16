@@ -22,7 +22,7 @@
                     $precio    = (float) ($producto->preciodpro ?? 0);
                     $costo     = (float) ($producto->costod  ?? 0);
                     $cantidad  = (float) $e->existen;
-                    $valor     = $cantidad * $precio;
+                    $valor     = $cantidad * a$precio;
                     $totalExis += $cantidad;
                     $totalVal  += $valor;
                 @endphp

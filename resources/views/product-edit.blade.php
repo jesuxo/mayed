@@ -261,7 +261,7 @@
                                        placeholder="Ej: 15" required style="width: 70px">
                             </div>
                         @endif
-                        @if(Auth::user() and ( auth()->user()->can('products_cots_view')   )  and !( auth()->user()->can('products_cots')   )  )
+                        @if(Auth::user() and auth()->user()->can('menu_productos_modificar_precios'))
                                 <div class="d-flex justify-content-between">
                                    <label class="form-label" for="">Costo anterior: </label>
                                    <div>{{$producto->preciodant}}</div>

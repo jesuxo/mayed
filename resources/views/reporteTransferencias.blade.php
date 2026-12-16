@@ -271,7 +271,7 @@
                 <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#panelEstadisticas">
                     <i class="ri-bar-chart-2-line me-1"></i> Ver Estadísticas Gerenciales
                 </button>
-                <button class="btn btn-success" type="button" onclick="exportarExcel()">
+                <button class="btn btn-success" type="button" onclick="exportarExceltr()">
                     <i class="ri-file-excel-line me-1"></i> Exportar a Excel
                 </button>
             </div>
@@ -871,7 +871,7 @@
         }
 
         // Exportaciones
-        function exportarExcel() {
+        function exportarExceltr() {
             const form = document.getElementById('form1');
             const params = new URLSearchParams(new FormData(form)).toString();
             window.location.href = '{{ route("transferencias.exportar.excel") }}?' + params;

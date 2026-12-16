@@ -82,7 +82,7 @@
                                     <i class="bi bi-grid-3x3-gap-fill me-2"></i>Productos
                                 </a>
                             </li>
-                            @if(Auth::user() and auth()->user()->type == 'admin')
+                            @if(Auth::user()  and auth()->user()->can('menu_productos_existencias') )
                                 <li class="nav-item">
                                     <a href="/existencias" class="nav-link" data-key="t-stock">
                                         <i class="bi bi-database me-2"></i>Existencias
@@ -90,7 +90,7 @@
                                 </li>
                             @endif
 
-                            @if(Auth::user() and auth()->user()->can('menu_inventario_instancias'))
+                            @if(Auth::user()  and auth()->user()->can('menu_productos_crearinstancias'))
                                 <li class="nav-item">
                                     <a href="/instancias" class="nav-link" data-key="t-categories">
                                         <i class="bi bi-tags me-2"></i>Instancias Inv.
@@ -98,7 +98,7 @@
                                 </li>
                             @endif
 
-                            @if(Auth::user() and auth()->user()->can('menu_inventario_depositos'))
+                            @if(Auth::user() and auth()->user()->can('menu_productos_creardepositos'))
                                 <li class="nav-item">
                                     <a href="/depositos" class="nav-link" data-key="t-warehouses">
                                         <i class="  ri-stack-line me-2"></i>Dep&oacute;sitos
@@ -115,13 +115,15 @@
                             </li>
 
                             {{-- Análisis y Ajuste de Precios --}}
-                            <li class="nav-item">
-                                <a class="nav-link {{ request()->routeIs('saprod.precios.*') ? 'active' : '' }}"
-                                   href="{{ route('saprod.precios.index') }}">
-                                    <i class="fas fa-tags nav-icon"></i>
-                                    <span>Análisis de Precios</span>
-                                </a>
-                            </li>
+                            @if(Auth::user() and auth()->user()->can('menu_productos_modificar_precios'))
+                                <li class="nav-item">
+                                    <a class="nav-link {{ request()->routeIs('saprod.precios.*') ? 'active' : '' }}"
+                                       href="{{ route('saprod.precios.index') }}">
+                                        <i class="fas fa-tags nav-icon"></i>
+                                        <span>Análisis de Precios</span>
+                                    </a>
+                                </li>
+                            @endif
                         </ul>
                     </div>
                 </li>
@@ -152,6 +154,7 @@
                     </li>
                 @endif
 
+                @if(Auth::user()  and auth()->user()->can('menu_clientes') )
                 <!-- Clientes -->
                 <li class="nav-item">
                     <a class="nav-link menu-link" href="#sidebarClientes" data-bs-toggle="collapse"
@@ -173,6 +176,7 @@
                         </ul>
                     </div>
                 </li>
+                @endif
 
                 @if(Auth::user() and auth()->user()->can('menu_vendedores'))
                     <!-- Vendedores -->

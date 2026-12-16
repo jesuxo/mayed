@@ -47,7 +47,7 @@
 @endsection
 @section('content')
     <x-breadcrumb title="Instancias" pagetitle="Productos" />
-
+    @if(Auth::user()  and auth()->user()->can('menu_productos_crearinstancias') )
     <div class="row">
         <div class="col-xxl-3">
             <div class="card">
@@ -150,12 +150,13 @@
             </div>
         </div>
     </div>
+    @endif
 @endsection
 
 @section('scripts')
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="{{ URL::asset('build/js/app.js') }}"></script>
-
+    @if(Auth::user()  and auth()->user()->can('menu_productos_crearinstancias') )
     <script>
         // Variables globales
         let instanciasData = [];
@@ -501,4 +502,5 @@
             });
         });
     </script>
+    @endif
 @endsection
