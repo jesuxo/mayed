@@ -260,8 +260,7 @@
                                 <input type="text" class="form-control" id="preciod" value="{{$producto->preciod}}"  name="preciod"
                                        placeholder="Ej: 15" required style="width: 70px">
                             </div>
-                        @endif
-                        @if(Auth::user() and auth()->user()->can('menu_productos_modificar_precios'))
+                       @else
                                 <div class="d-flex justify-content-between">
                                    <label class="form-label" for="">Costo anterior: </label>
                                    <div>{{$producto->preciodant}}</div>
@@ -276,7 +275,7 @@
                                 </div>
                         @endif
 
-                        @if(Auth::user() and (  auth()->user()->can('products_prices')  )  )
+                        @if(Auth::user() and (  auth()->user()->can('menu_productos_modificar_precios')  )  )
                                 <div class="d-flex justify-content-between">
                                     <label class="form-label" for="costod">Precio1</label>
                                     <input type="text" class="form-control" id="costod" value="{{$producto->costod}}" name="costod"
