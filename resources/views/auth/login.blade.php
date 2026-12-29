@@ -1,5 +1,5 @@
 @extends('layouts.master-auth')
-@section('title') Iniciar - Osorio Group @endsection
+@section('title') Iniciar - Grupo Abdul @endsection
 
 @section('content')
     <style>
@@ -856,7 +856,7 @@
                 <div class="w-100" style="max-width: 380px; padding: 2rem;">
                     <!-- Logo -->
                     <div class="text-center mb-5">
-                        <img src="{{ URL::asset('build/images/logo-dark.png') }}" alt="Osorio Group" height="60" class="mb-3">
+                        <img src="{{ URL::asset('build/images/logo-dark.png') }}" alt="Grupo Abdul" height="60" class="mb-3">
                         <h2 class="fw-bold mb-1" style="color: #0c192c;">¡Bienvenido!</h2>
                         <p class="text-muted">Inicia sesión para continuar</p>
                     </div>
@@ -965,7 +965,7 @@
                     <div class="text-center mt-5">
                         <p class="small text-muted mb-0">
                             <i class="ri-copyright-line align-middle me-1"></i>
-                            {{ date('Y') }} Osorio Group. Todos los derechos reservados.
+                            {{ date('Y') }} Grupo Abdul. Todos los derechos reservados.
                         </p>
                         <p class="small text-muted">
                             Desarrollado por <a href="https://CelisWeb.com.ve" target="_blank" class="text-primary text-decoration-none">CelisWeb</a>
